@@ -9,14 +9,14 @@ import {
 } from 'react';
 import { useRouter } from 'next/navigation';
 import {
-  getAuth,
   onAuthStateChanged,
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
   signOut,
   type User as FirebaseUser,
 } from 'firebase/auth';
-import { app } from '@/lib/firebase';
+import { doc, setDoc, getDoc, updateDoc, onSnapshot } from 'firebase/firestore';
+import { auth, db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
 
 
@@ -50,17 +50,15 @@ interface AuthContextType {
   login: (email: string, pass: string) => Promise<void>;
   signup: (name: string, email: string, pass: string, role: UserRole, buyerType?: BuyerType) => Promise<void>;
   logout: () => void;
-  updateUserStatus: (status: UserStatus, reason?: string) => void;
+  updateUserStatus: (userId: string, status: UserStatus, reason?: string) => Promise<void>;
   updateUserProfile: (data: Partial<User>) => void;
 }
 
-// In a real app, you would fetch this user profile from a database like Firestore
-const userProfiles: Record<string, Omit<User, 'id' | 'email'>> = {
-  'farmer@krishisetu.com': { role: 'farmer', name: 'Ramesh Kumar', status: 'Verified' },
-  'farmer2@example.com': { role: 'farmer', name: 'Sita Devi', status: 'Pending' },
-  'farmer3@example.com': { role: 'farmer', name: 'Gopal Verma', status: 'Rejected', reason: "ID photo was unclear." },
-  'buyer@krishisetu.com': { role: 'buyer', name: 'Priya Sharma', status: 'Active', digitalId: `BUY-2024-0001`, buyerType: 'institutional', primaryAddress: { recipientName: 'Priya Sharma (Self)', contactPhone: '9876543210', address: '123, Main Bazaar, Pune, Maharashtra - 411001'}, additionalAddresses: [{ recipientName: 'Warehouse Manager', contactPhone: '9876543211', address: '456, Corporate Plaza, MG Road, Pune, Maharashtra - 411002'}] },
-  'admin@krishisetu.com': { role: 'admin', name: 'Admin User', status: 'Active' },
+// Initial user roles for demo purposes. In a real app, you might have a more robust role management system.
+const userRoles: Record<string, UserRole> = {
+  'farmer@krishisetu.com': 'farmer',
+  'buyer@krishisetu.com': 'buyer',
+  'admin@krishisetu.com': 'admin',
 };
 
 
@@ -71,40 +69,42 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const router = useRouter();
   const { toast } = useToast();
-  const auth = getAuth(app);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
+    const unsubscribeAuth = onAuthStateChanged(auth, (firebaseUser) => {
       if (firebaseUser) {
-        // In a real app, you'd fetch the user's profile from your database (e.g., Firestore) here
-        const profile = userProfiles[firebaseUser.email || ''] || { role: 'farmer', name: firebaseUser.displayName || 'New User' };
-        const appUser: User = {
-          id: firebaseUser.uid,
-          email: firebaseUser.email!,
-          ...profile
-        };
-        setUser(appUser);
+        const userDocRef = doc(db, 'users', firebaseUser.uid);
+        const unsubscribeSnapshot = onSnapshot(userDocRef, (doc) => {
+            if (doc.exists()) {
+                setUser({ id: doc.id, ...doc.data() } as User);
+            }
+            setLoading(false);
+        });
+        return () => unsubscribeSnapshot();
       } else {
         setUser(null);
+        setLoading(false);
       }
-      setLoading(false);
     });
 
-    return () => unsubscribe();
-  }, [auth]);
+    return () => unsubscribeAuth();
+  }, []);
 
   const login = async (email: string, pass: string) => {
     await signInWithEmailAndPassword(auth, email, pass);
-    // onAuthStateChanged will handle setting the user
   };
   
   const signup = async (name: string, email: string, pass: string, role: UserRole, buyerType?: BuyerType) => {
       const userCredential = await createUserWithEmailAndPassword(auth, email, pass);
-      // In a real app, you would now create a user document in your database (e.g., Firestore)
-      // with the role, name, and other details.
-      console.log("New user signed up:", userCredential.user.uid, { name, role, buyerType });
-      // For this demo, we'll add them to our mock profiles.
-      userProfiles[email] = { name, role, buyerType, status: role === 'farmer' ? 'Pending' : 'Active' };
+      const user = userCredential.user;
+      const newUser: Omit<User, 'id'> = {
+          email: user.email!,
+          name,
+          role,
+          status: role === 'farmer' ? 'Pending' : 'Active',
+          ...(role === 'buyer' && { buyerType: buyerType || 'individual' })
+      }
+      await setDoc(doc(db, "users", user.uid), newUser);
   };
 
   const logout = async () => {
@@ -112,22 +112,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     router.push('/login');
   };
 
-  const updateUserStatus = (status: UserStatus, reason?: string) => {
-    if (user) {
-      const updatedUser: User = { ...user, status, reason: reason || user.reason };
-      if (status === 'Verified' || status === 'Pending') {
-        delete updatedUser.reason;
-      }
-      userProfiles[user.email] = updatedUser; // Update mock DB
-      setUser(updatedUser);
+  const updateUserStatus = async (userId: string, status: UserStatus, reason?: string) => {
+    const userDocRef = doc(db, 'users', userId);
+    const updateData: any = { status };
+    if (reason) {
+        updateData.reason = reason;
     }
+    await updateDoc(userDocRef, updateData);
   };
   
-  const updateUserProfile = (data: Partial<User>) => {
+  const updateUserProfile = async (data: Partial<User>) => {
     if (user) {
-        const updatedUser = {...user, ...data};
-        userProfiles[user.email] = updatedUser; // Update mock DB
-        setUser(updatedUser);
+        const userDocRef = doc(db, 'users', user.id);
+        await updateDoc(userDocRef, data);
     }
   }
 

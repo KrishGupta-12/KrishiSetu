@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import Image from 'next/image';
 import {
   Card,
@@ -31,13 +31,6 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import {
   Dialog,
   DialogContent,
   DialogHeader,
@@ -46,45 +39,42 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { useToast } from '@/hooks/use-toast';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { db } from '@/lib/firebase';
+import { collection, query, onSnapshot, doc, updateDoc, Timestamp } from 'firebase/firestore';
+import { useAuth, UserStatus } from '@/hooks/use-auth';
 
 type VerificationStatus = 'Pending' | 'Approved' | 'Rejected' | 'On Hold';
 type TabStatus = VerificationStatus | 'All';
 
-const initialVerifications = [
-  { id: 'ver-1', farmerName: 'Sita Devi', submissionDate: '2024-07-20', status: 'Pending' as VerificationStatus, details: {
-    fullName: "Sita Devi",
-    location: "Nashik, Maharashtra",
-    farmingSince: "2010",
-    mainCrops: "Grapes, Onions",
-    landSize: "10 Acres",
-    idPhoto: PlaceHolderImages.find(p => p.id === 'id-card-placeholder')?.imageUrl,
-    farmerPhoto: PlaceHolderImages.find(p => p.id === 'avatar-farmer-2')?.imageUrl,
-    farmPhotos: [
-        PlaceHolderImages.find(p => p.id === 'farm-1')?.imageUrl,
-        PlaceHolderImages.find(p => p.id === 'farm-2')?.imageUrl,
-    ]
-  }},
-  { id: 'ver-2', farmerName: 'Gopal Verma', submissionDate: '2024-07-19', status: 'Rejected' as VerificationStatus, reason: "ID photo was unclear.", details: { /* ... */ } },
-  { id: 'ver-3', farmerName: 'Amit Patel', submissionDate: '2024-07-18', status: 'On Hold' as VerificationStatus, reason: "Requesting clearer pictures of the farm.", details: { /* ... */ } },
-  { id: 'ver-4', farmerName: 'Ramesh Kumar', submissionDate: '2024-07-15', status: 'Approved' as VerificationStatus, details: { /* ... */ } },
-];
+interface VerificationDetails {
+    fullName: string;
+    location: string;
+    farmingSince: string;
+    mainCrops: string;
+    landSize: string;
+    idPhotoUrl: string;
+    farmerPhotoUrl: string;
+    farmPhotoUrls: string[];
+}
 
-const rejectionReasons = [
-    "Incomplete or invalid documents",
-    "ID photo was unclear",
-    "Farm photos are not clear",
-    "Personal details do not match ID",
-    "Other",
-];
+interface Verification {
+    id: string;
+    userId: string;
+    farmerName: string;
+    submissionDate: Timestamp;
+    status: VerificationStatus;
+    reason?: string;
+    details: VerificationDetails;
+}
 
 export default function AdminVerificationsPage() {
-  const [verifications, setVerifications] = useState(initialVerifications);
-  const [selectedVerification, setSelectedVerification] = useState<any | null>(null);
+  const [verifications, setVerifications] = useState<Verification[]>([]);
+  const [selectedVerification, setSelectedVerification] = useState<Verification | null>(null);
   const [activeTab, setActiveTab] = useState<TabStatus>('Pending');
+  const { updateUserStatus } = useAuth();
   
   const [onHoldReason, setOnHoldReason] = useState('');
   const [showOnHoldDialog, setShowOnHoldDialog] = useState(false);
@@ -94,14 +84,47 @@ export default function AdminVerificationsPage() {
 
   const { toast } = useToast();
 
-  const handleStatusChange = (id: string, status: VerificationStatus, reason?: string) => {
-    setVerifications(prev =>
-      prev.map(v => (v.id === id ? { ...v, status, reason } : v))
-    );
-    toast({
-        title: `Application ${status}`,
-        description: `The farmer's verification status has been updated.`
+  useEffect(() => {
+    const q = query(collection(db, 'verifications'));
+    const unsubscribe = onSnapshot(q, (querySnapshot) => {
+        const verificationsData: Verification[] = [];
+        querySnapshot.forEach((doc) => {
+            verificationsData.push({ id: doc.id, ...doc.data() } as Verification);
+        });
+        setVerifications(verificationsData.sort((a, b) => b.submissionDate.toMillis() - a.submissionDate.toMillis()));
     });
+    return () => unsubscribe();
+  }, []);
+
+  const handleStatusChange = async (newStatus: VerificationStatus, reason?: string) => {
+    if (!selectedVerification) return;
+
+    const verificationDocRef = doc(db, 'verifications', selectedVerification.id);
+    
+    try {
+        await updateDoc(verificationDocRef, { status: newStatus, reason: reason || null });
+        
+        let userStatus: UserStatus;
+        if (newStatus === 'Approved') userStatus = 'Verified';
+        else if (newStatus === 'Rejected') userStatus = 'Rejected';
+        else if (newStatus === 'On Hold') userStatus = 'On Hold';
+        else userStatus = 'Pending';
+        
+        await updateUserStatus(selectedVerification.userId, userStatus, reason);
+
+        toast({
+            title: `Application ${newStatus}`,
+            description: `The farmer's verification status has been updated.`
+        });
+        
+    } catch (error) {
+         toast({
+            variant: 'destructive',
+            title: `Failed to update status`,
+            description: `An error occurred. Please try again.`
+        });
+    }
+
     // Close all dialogs
     setSelectedVerification(null);
     setShowOnHoldDialog(false);
@@ -150,7 +173,7 @@ export default function AdminVerificationsPage() {
                 {filteredVerifications.map((verification) => (
                   <TableRow key={verification.id}>
                     <TableCell className="font-medium">{verification.farmerName}</TableCell>
-                    <TableCell>{verification.submissionDate}</TableCell>
+                    <TableCell>{verification.submissionDate.toDate().toLocaleDateString()}</TableCell>
                     <TableCell>
                       <Badge 
                         variant={
@@ -203,23 +226,23 @@ export default function AdminVerificationsPage() {
                 </div>
                  <div className="space-y-4">
                     <h3 className="font-semibold">Submitted Documents</h3>
-                    {selectedVerification.details.farmerPhoto && (
+                    {selectedVerification.details.farmerPhotoUrl && (
                         <div>
                             <p className="font-medium">Farmer's Photo</p>
-                            <Image src={selectedVerification.details.farmerPhoto} alt="Farmer" width={150} height={150} className="rounded-lg mt-1 border" />
+                            <Image src={selectedVerification.details.farmerPhotoUrl} alt="Farmer" width={150} height={150} className="rounded-lg mt-1 border" />
                         </div>
                     )}
-                     {selectedVerification.details.idPhoto && (
+                     {selectedVerification.details.idPhotoUrl && (
                         <div>
                             <p className="font-medium">Government ID</p>
-                            <Image src={selectedVerification.details.idPhoto} alt="ID Card" width={250} height={150} className="rounded-lg mt-1 border" />
+                            <Image src={selectedVerification.details.idPhotoUrl} alt="ID Card" width={250} height={150} className="rounded-lg mt-1 border" />
                         </div>
                      )}
-                     {selectedVerification.details.farmPhotos?.length > 0 && (
+                     {selectedVerification.details.farmPhotoUrls?.length > 0 && (
                         <div>
                             <p className="font-medium">Farm Photos</p>
-                            <div className="flex gap-2 mt-1">
-                            {selectedVerification.details.farmPhotos.map((photo: string, index: number) => (
+                            <div className="flex gap-2 mt-1 flex-wrap">
+                            {selectedVerification.details.farmPhotoUrls.map((photo: string, index: number) => (
                                 photo && <Image key={index} src={photo} alt={`Farm Photo ${index+1}`} width={150} height={100} className="rounded-lg border object-cover" />
                             ))}
                             </div>
@@ -244,7 +267,7 @@ export default function AdminVerificationsPage() {
             <Button variant="destructive" onClick={() => setShowRejectionDialog(true)}>
                 <XCircle className="mr-2 h-4 w-4" />Reject
             </Button>
-            <Button className="bg-green-600 hover:bg-green-700" onClick={() => handleStatusChange(selectedVerification.id, 'Approved')}>
+            <Button className="bg-green-600 hover:bg-green-700" onClick={() => handleStatusChange('Approved')}>
                 <CheckCircle className="mr-2 h-4 w-4" />Approve
             </Button>
           </DialogFooter>
@@ -270,7 +293,7 @@ export default function AdminVerificationsPage() {
               </div>
               <AlertDialogFooter>
                   <AlertDialogCancel>Cancel</AlertDialogCancel>
-                  <AlertDialogAction onClick={() => handleStatusChange(selectedVerification.id, 'On Hold', onHoldReason)} disabled={!onHoldReason}>
+                  <AlertDialogAction onClick={() => handleStatusChange('On Hold', onHoldReason)} disabled={!onHoldReason}>
                       Confirm
                   </AlertDialogAction>
               </AlertDialogFooter>
@@ -296,7 +319,7 @@ export default function AdminVerificationsPage() {
               </div>
               <AlertDialogFooter>
                   <AlertDialogCancel>Cancel</AlertDialogCancel>
-                  <AlertDialogAction onClick={() => handleStatusChange(selectedVerification.id, 'Rejected', rejectionReason)} disabled={!rejectionReason}>
+                  <AlertDialogAction onClick={() => handleStatusChange('Rejected', rejectionReason)} disabled={!rejectionReason}>
                       Confirm Rejection
                   </AlertDialogAction>
               </AlertDialogFooter>

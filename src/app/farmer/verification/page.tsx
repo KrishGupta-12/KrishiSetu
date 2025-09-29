@@ -23,6 +23,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Upload, Camera, Loader2 } from 'lucide-react';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { Label } from '@/components/ui/label';
+import { db, storage } from '@/lib/firebase';
+import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 
 const verificationSchema = z.object({
   fullName: z.string().min(2, 'Full name is required.'),
@@ -35,14 +38,16 @@ const verificationSchema = z.object({
   farmPhotos: z.any().refine(files => files?.length > 0, 'At least one farm photo is required.'),
 });
 
+type FormValues = z.infer<typeof verificationSchema>;
+
 export default function VerificationPage() {
-  const { user, updateUserStatus } = useAuth() as { user: User; updateUserStatus: (status: User['status']) => void };
+  const { user, updateUserStatus } = useAuth() as { user: User; updateUserStatus: (userId: string, status: User['status']) => Promise<void> };
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
 
   const [previews, setPreviews] = useState({
-    idPhoto: PlaceHolderImages.find(p => p.id === 'id-card-placeholder')?.imageUrl,
-    farmerPhoto: null,
+    idPhoto: null as string | null,
+    farmerPhoto: null as string | null,
     farmPhotos: [] as string[],
   });
 
@@ -50,7 +55,7 @@ export default function VerificationPage() {
   const farmerPhotoRef = useRef<HTMLInputElement>(null);
   const farmPhotosRef = useRef<HTMLInputElement>(null);
 
-  const form = useForm<z.infer<typeof verificationSchema>>({
+  const form = useForm<FormValues>({
     resolver: zodResolver(verificationSchema),
     defaultValues: {
       fullName: user?.name || '',
@@ -91,20 +96,63 @@ export default function VerificationPage() {
     }
   };
 
-  const onSubmit = async (values: z.infer<typeof verificationSchema>) => {
-    setIsLoading(true);
-    console.log("Submitting verification data:", values);
+  const uploadFile = async (file: File, path: string): Promise<string> => {
+    const storageRef = ref(storage, path);
+    const snapshot = await uploadBytes(storageRef, file);
+    return getDownloadURL(snapshot.ref);
+  };
 
-    // Simulate API call
-    await new Promise(resolve => setTimeout(resolve, 2000));
+  const onSubmit = async (values: FormValues) => {
+    if (!user) return;
+    setIsLoading(true);
+
+    try {
+        // 1. Upload files to Firebase Storage
+        const idPhotoUrl = await uploadFile(values.idPhoto, `verifications/${user.id}/idPhoto.jpg`);
+        const farmerPhotoUrl = await uploadFile(values.farmerPhoto, `verifications/${user.id}/farmerPhoto.jpg`);
+        
+        const farmPhotoUrls = await Promise.all(
+            values.farmPhotos.map((file: File, index: number) => 
+                uploadFile(file, `verifications/${user.id}/farmPhoto_${index}.jpg`)
+            )
+        );
+
+        // 2. Save verification data to Firestore
+        await addDoc(collection(db, 'verifications'), {
+            userId: user.id,
+            farmerName: values.fullName,
+            submissionDate: serverTimestamp(),
+            status: 'Pending',
+            details: {
+                fullName: values.fullName,
+                location: values.location,
+                farmingSince: values.farmingSince,
+                landSize: values.landSize,
+                mainCrops: values.mainCrops,
+                idPhotoUrl,
+                farmerPhotoUrl,
+                farmPhotoUrls,
+            }
+        });
+
+        // 3. Update user status
+        await updateUserStatus(user.id, 'Pending');
     
-    updateUserStatus('Pending');
-    
-    toast({
-      title: 'Submission Successful!',
-      description: 'Your verification details have been submitted for review. You will be notified once it is processed.',
-    });
-    setIsLoading(false);
+        toast({
+            title: 'Submission Successful!',
+            description: 'Your verification details have been submitted for review.',
+        });
+        
+    } catch (error) {
+        console.error("Verification submission error: ", error);
+        toast({
+            variant: 'destructive',
+            title: 'Submission Failed',
+            description: 'Something went wrong. Please try again.',
+        });
+    } finally {
+        setIsLoading(false);
+    }
   };
   
   const FileUploadBox = ({
