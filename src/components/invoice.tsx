@@ -41,7 +41,7 @@ export function Invoice({ order, user, farmerId }: InvoiceProps) {
     const fetchFarmerDetails = async () => {
         if (!farmerId) return;
         try {
-            // 1. Fetch user data for name and contact
+            // 1. Fetch user data for name and contact by querying for the digitalId
             const q = query(collection(db, 'users'), where('digitalId', '==', farmerId));
             const userSnapshot = await getDocs(q);
 
@@ -80,7 +80,7 @@ export function Invoice({ order, user, farmerId }: InvoiceProps) {
         <Logo className="h-10" />
         <div className="text-right">
           <h1 className="text-3xl font-bold text-gray-800">Purchase Invoice</h1>
-          <p className="text-gray-600">Invoice No.: INV-{new Date().getFullYear()}-{String(order.id).substring(0, 4).toUpperCase()}</p>
+          <p className="text-gray-600">Invoice No.: INV-{order.createdAt.toDate().getFullYear()}-{String(order.id).substring(0, 4).toUpperCase()}</p>
           <p className="text-gray-600">Date: {order.createdAt.toDate().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}</p>
           <p className="text-gray-600">Order ID: {order.id.substring(0, 8).toUpperCase()}</p>
         </div>
@@ -153,6 +153,14 @@ export function Invoice({ order, user, farmerId }: InvoiceProps) {
                      <TableRow>
                         <TableCell className="text-gray-600">Delivery Charges</TableCell>
                         <TableCell className="text-right font-medium">₹{order.deliveryCharges.toFixed(2)}</TableCell>
+                    </TableRow>
+                     <TableRow>
+                        <TableCell className="text-gray-600">Platform Fee</TableCell>
+                        <TableCell className="text-right font-medium">₹{order.platformFee.toFixed(2)}</TableCell>
+                    </TableRow>
+                     <TableRow>
+                        <TableCell className="text-gray-600">Taxes</TableCell>
+                        <TableCell className="text-right font-medium">₹{order.taxAmount.toFixed(2)}</TableCell>
                     </TableRow>
                     <TableRow className="font-bold text-base bg-gray-50">
                         <TableCell>Total Payable</TableCell>
