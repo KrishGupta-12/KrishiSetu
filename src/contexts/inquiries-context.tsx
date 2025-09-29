@@ -51,22 +51,26 @@ export const OrderProvider = ({ children }: { children: ReactNode }) => {
     if (!user) {
       setOrders([]);
       return;
-    };
+    }
 
     let q;
     if (user.role === 'admin') {
-        q = query(collection(db, 'orders'), orderBy('createdAt', 'desc'));
+      q = query(collection(db, 'orders'), orderBy('createdAt', 'desc'));
     } else if (user.role === 'buyer') {
-        q = query(collection(db, 'orders'), where('buyerId', '==', user.id), orderBy('createdAt', 'desc'));
+      q = query(collection(db, 'orders'), where('buyerId', '==', user.id), orderBy('createdAt', 'desc'));
     } else { // farmer
-        q = query(collection(db, 'orders'), where('farmerId', '==', user.digitalId), orderBy('createdAt', 'desc'));
+      if (!user.digitalId) { // Add a guard for farmer's digitalId
+        setOrders([]);
+        return;
+      }
+      q = query(collection(db, 'orders'), where('farmerId', '==', user.digitalId), orderBy('createdAt', 'desc'));
     }
 
     const unsubscribe = onSnapshot(q, (snapshot) => {
       const ordersData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Order));
       setOrders(ordersData);
     }, (error) => {
-        console.error("Firestore (orders) snapshot error:", error);
+      console.error("Firestore (orders) snapshot error:", error);
     });
 
     return () => unsubscribe();
