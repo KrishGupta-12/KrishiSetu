@@ -141,7 +141,7 @@ export default function AdminVerificationsPage() {
                 Review the submitted information below and take action.
             </DialogDescription>
           </DialogHeader>
-          {selectedVerification?.details && (
+          {selectedVerification?.details ? (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-h-[70vh] overflow-y-auto p-1">
                 <div className="space-y-4">
                     <h3 className="font-semibold">Personal Details</h3>
@@ -155,24 +155,34 @@ export default function AdminVerificationsPage() {
                 </div>
                  <div className="space-y-4">
                     <h3 className="font-semibold">Submitted Documents</h3>
-                    <div>
-                        <p className="font-medium">Farmer's Photo</p>
-                        <Image src={selectedVerification.details.farmerPhoto} alt="Farmer" width={150} height={150} className="rounded-lg mt-1 border" />
-                    </div>
-                     <div>
-                        <p className="font-medium">Government ID</p>
-                        <Image src={selectedVerification.details.idPhoto} alt="ID Card" width={250} height={150} className="rounded-lg mt-1 border" />
-                    </div>
-                     <div>
-                        <p className="font-medium">Farm Photos</p>
-                        <div className="flex gap-2 mt-1">
-                        {selectedVerification.details.farmPhotos?.map((photo: string, index: number) => (
-                            <Image key={index} src={photo} alt={`Farm Photo ${index+1}`} width={150} height={100} className="rounded-lg border object-cover" />
-                        ))}
+                    {selectedVerification.details.farmerPhoto && (
+                        <div>
+                            <p className="font-medium">Farmer's Photo</p>
+                            <Image src={selectedVerification.details.farmerPhoto} alt="Farmer" width={150} height={150} className="rounded-lg mt-1 border" />
                         </div>
-                    </div>
+                    )}
+                     {selectedVerification.details.idPhoto && (
+                        <div>
+                            <p className="font-medium">Government ID</p>
+                            <Image src={selectedVerification.details.idPhoto} alt="ID Card" width={250} height={150} className="rounded-lg mt-1 border" />
+                        </div>
+                     )}
+                     {selectedVerification.details.farmPhotos?.length > 0 && (
+                        <div>
+                            <p className="font-medium">Farm Photos</p>
+                            <div className="flex gap-2 mt-1">
+                            {selectedVerification.details.farmPhotos.map((photo: string, index: number) => (
+                                photo && <Image key={index} src={photo} alt={`Farm Photo ${index+1}`} width={150} height={100} className="rounded-lg border object-cover" />
+                            ))}
+                            </div>
+                        </div>
+                     )}
                  </div>
             </div>
+          ) : (
+             <div className="text-center p-8 text-muted-foreground">
+                No details have been submitted for this verification request.
+             </div>
           )}
           <DialogFooter>
              <Button variant="outline" onClick={() => handleStatusChange(selectedVerification.id, 'On Hold')}>
