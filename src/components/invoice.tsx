@@ -80,33 +80,33 @@ export function Invoice({ order, user, farmerId }: InvoiceProps) {
 
 
   return (
-    <div className="p-8 bg-white text-black font-sans">
+    <div className="p-6 bg-white text-black font-sans text-xs">
       {/* Header */}
-      <div className="flex justify-between items-start mb-8">
-        <Logo className="h-10" />
+      <div className="flex justify-between items-start mb-6">
+        <Logo className="h-8" />
         <div className="text-right">
-          <h1 className="text-3xl font-bold text-gray-800">Purchase Invoice</h1>
-          <p className="text-gray-600">Invoice No.: INV-{order.createdAt.toDate().getFullYear()}-{String(order.id).substring(0, 4).toUpperCase()}</p>
-          <p className="text-gray-600">Date: {order.createdAt.toDate().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}</p>
-          <p className="text-gray-600">Order ID: {order.id.substring(0, 8).toUpperCase()}</p>
+          <h1 className="text-2xl font-bold text-gray-800">Purchase Invoice</h1>
+          <p className="text-gray-600 text-xs">Invoice No.: INV-{order.createdAt.toDate().getFullYear()}-{String(order.id).substring(0, 4).toUpperCase()}</p>
+          <p className="text-gray-600 text-xs">Date: {order.createdAt.toDate().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}</p>
+          <p className="text-gray-600 text-xs">Order ID: {order.id.substring(0, 8).toUpperCase()}</p>
         </div>
       </div>
 
-      <Separator className="my-8" />
+      <Separator className="my-6" />
 
       {/* Buyer & Farmer Details */}
-      <div className="grid grid-cols-2 gap-8 mb-8 text-sm">
+      <div className="grid grid-cols-2 gap-6 mb-6">
         <div>
-          <h2 className="font-bold text-gray-700 mb-2">Buyer Details</h2>
+          <h2 className="font-bold text-gray-700 mb-1">Buyer Details</h2>
           <p><strong>{user.name}</strong></p>
           <p className="text-gray-600">Buyer ID: {user.digitalId}</p>
           {user.primaryAddress?.contactPhone && <p className="text-gray-600">Contact: {user.primaryAddress.contactPhone}</p>}
           <p className="text-gray-600">Email: {user.email}</p>
-          <p className="text-gray-600 mt-2"><strong>Delivery Address:</strong></p>
+          <p className="text-gray-600 mt-1"><strong>Delivery Address:</strong></p>
           <p className="text-gray-600">{order.deliveryAddress || 'Self-pickup at farm location'}</p>
         </div>
         <div>
-          <h2 className="font-bold text-gray-700 mb-2">Farmer Details</h2>
+          <h2 className="font-bold text-gray-700 mb-1">Farmer Details</h2>
           {farmerDetails ? (
             <>
                 <p><strong>{farmerDetails.name}</strong></p>
@@ -124,14 +124,14 @@ export function Invoice({ order, user, farmerId }: InvoiceProps) {
       {/* Order Summary Table */}
       <div>
         <h2 className="font-bold text-gray-700 mb-2">Order Summary</h2>
-        <Table>
+        <Table className="text-xs">
           <TableHeader>
             <TableRow className="bg-gray-100">
-              <TableHead className="w-[50px]">Item No.</TableHead>
-              <TableHead>Crop/Product</TableHead>
-              <TableHead className="text-center">Quantity</TableHead>
-              <TableHead className="text-right">Unit Price (₹)</TableHead>
-              <TableHead className="text-right">Total (₹)</TableHead>
+              <TableHead className="w-[40px] text-xs">Item No.</TableHead>
+              <TableHead className="text-xs">Crop/Product</TableHead>
+              <TableHead className="text-center text-xs">Quantity</TableHead>
+              <TableHead className="text-right text-xs">Unit Price (₹)</TableHead>
+              <TableHead className="text-right text-xs">Total (₹)</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -150,8 +150,8 @@ export function Invoice({ order, user, farmerId }: InvoiceProps) {
       
       {/* Totals Section */}
       <div className="flex justify-end mt-4">
-        <div className="w-1/2 text-sm">
-             <Table>
+        <div className="w-1/2">
+             <Table className="text-xs">
                 <TableBody>
                     <TableRow>
                         <TableCell className="text-gray-600">Subtotal</TableCell>
@@ -169,7 +169,7 @@ export function Invoice({ order, user, farmerId }: InvoiceProps) {
                         <TableCell className="text-gray-600">Taxes</TableCell>
                         <TableCell className="text-right font-medium">₹{order.taxAmount.toFixed(2)}</TableCell>
                     </TableRow>
-                    <TableRow className="font-bold text-base bg-gray-50">
+                    <TableRow className="font-bold text-sm bg-gray-50">
                         <TableCell>Total Payable</TableCell>
                         <TableCell className="text-right">₹{order.totalPayable.toFixed(2)}</TableCell>
                     </TableRow>
@@ -178,10 +178,10 @@ export function Invoice({ order, user, farmerId }: InvoiceProps) {
         </div>
       </div>
 
-       <Separator className="my-8" />
+       <Separator className="my-6" />
 
       {/* Payment & Delivery Details */}
-      <div className="grid grid-cols-2 gap-8 text-sm">
+      <div className="grid grid-cols-2 gap-6">
         <div>
            <h2 className="font-bold text-gray-700 mb-2">Payment Details</h2>
            <p className="text-gray-600"><strong>Payment Mode:</strong> {order.paymentMode}</p>
@@ -201,7 +201,7 @@ export function Invoice({ order, user, farmerId }: InvoiceProps) {
       </div>
 
       {/* Footer */}
-      <div className="mt-16 text-center text-xs text-gray-500 border-t pt-4">
+      <div className="mt-12 text-center text-[10px] text-gray-500 border-t pt-4">
           <p>This is a computer-generated invoice from KrishiSetu.</p>
           <p className="font-semibold">Empowering Farmers • Connecting Buyers • Building Trust</p>
           <p>www.krishisetu.com</p>
