@@ -37,18 +37,20 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
-import { MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
+import { MoreHorizontal, Pencil, Trash2, Leaf } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { Checkbox } from '@/components/ui/checkbox';
 
 const produceSchema = z.object({
   cropName: z.string().min(1, 'Please select a crop.'),
   quantity: z.string().min(1, 'Quantity is required.'),
   price: z.string().min(1, 'Price is required.'),
+  isOrganic: z.boolean().default(false),
 });
 
 const availableCrops = [
@@ -69,6 +71,7 @@ export default function ProducePage() {
       cropName: '',
       quantity: '',
       price: '',
+      isOrganic: false,
     },
   });
 
@@ -84,6 +87,7 @@ export default function ProducePage() {
       cropName: values.cropName,
       quantity: values.quantity,
       price: values.price,
+      isOrganic: values.isOrganic,
       photoUrl: photo?.imageUrl || '',
       photoHint: photo?.imageHint || '',
       status: 'Available' as Produce['status'],
@@ -106,6 +110,7 @@ export default function ProducePage() {
     form.setValue('cropName', listing.cropName);
     form.setValue('quantity', listing.quantity);
     form.setValue('price', listing.price);
+    form.setValue('isOrganic', !!listing.isOrganic);
   };
   
   const handleCancelEdit = () => {
@@ -193,6 +198,25 @@ export default function ProducePage() {
                       </FormItem>
                     )}
                   />
+                  <FormField
+                    control={form.control}
+                    name="isOrganic"
+                    render={({ field }) => (
+                      <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md border p-4">
+                        <FormControl>
+                          <Checkbox
+                            checked={field.value}
+                            onCheckedChange={field.onChange}
+                          />
+                        </FormControl>
+                        <div className="space-y-1 leading-none">
+                          <FormLabel>
+                            Mark as Organic (Certified)
+                          </FormLabel>
+                        </div>
+                      </FormItem>
+                    )}
+                  />
                   <div className="flex gap-2">
                     {editingId && <Button type="button" variant="outline" onClick={handleCancelEdit} className="w-full">Cancel</Button>}
                     <Button type="submit" className="w-full">{editingId ? 'Update Listing' : 'Add Listing'}</Button>
@@ -224,7 +248,14 @@ export default function ProducePage() {
                       <TableRow key={listing.id}>
                         <TableCell className="font-medium flex items-center gap-2">
                            <Image src={listing.photoUrl} alt={listing.cropName} width={40} height={40} className="rounded-md" data-ai-hint={listing.photoHint} />
-                          {listing.cropName}
+                           <div>
+                            {listing.cropName}
+                            {listing.isOrganic && (
+                                <Badge variant="secondary" className="ml-2 bg-green-100 text-green-800 border-green-200">
+                                    <Leaf className="mr-1 h-3 w-3" /> Organic
+                                </Badge>
+                            )}
+                           </div>
                         </TableCell>
                         <TableCell>{listing.quantity}</TableCell>
                         <TableCell>{listing.price}</TableCell>

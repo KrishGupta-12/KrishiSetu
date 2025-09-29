@@ -33,7 +33,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { useProduce, Produce } from '@/hooks/use-produce';
-import { useAuth, User } from '@/hooks/use-auth';
+import { useAuth, User, Address } from '@/hooks/use-auth';
 import {
   Form,
   FormControl,
@@ -57,6 +57,7 @@ import {
   PlusCircle,
   Truck,
   Warehouse,
+  Leaf,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
@@ -130,13 +131,13 @@ export default function BuyerDashboard() {
   const [isCartOpen, setIsCartOpen] = useState(false);
 
   const savedAddresses = useMemo(() => {
-      const addresses = [];
-      if (user?.primaryAddress) addresses.push(user.primaryAddress);
-      if (user?.additionalAddresses) {
-          addresses.push(...user.additionalAddresses.filter(a => a.trim() !== ''));
-      }
-      return addresses;
-  }, [user]);
+    const addresses = [];
+    if (user?.primaryAddress) addresses.push(user.primaryAddress);
+    if (user?.additionalAddresses) {
+        addresses.push(...user.additionalAddresses);
+    }
+    return addresses;
+}, [user]);
 
   const form = useForm<z.infer<typeof inquirySchema>>({
     resolver: zodResolver(inquirySchema),
@@ -144,7 +145,7 @@ export default function BuyerDashboard() {
       name: user?.name || '',
       phone: '',
       deliveryMethod: 'pickup',
-      deliveryAddress: user?.primaryAddress || '',
+      deliveryAddress: user?.primaryAddress?.address || '',
       items: [],
     },
   });
@@ -214,7 +215,7 @@ export default function BuyerDashboard() {
         name: user?.name || '',
         phone: '',
         deliveryMethod: 'pickup',
-        deliveryAddress: user?.primaryAddress || '',
+        deliveryAddress: user?.primaryAddress?.address || '',
         items: [],
     });
     setIsCartOpen(false);
@@ -248,6 +249,7 @@ export default function BuyerDashboard() {
   const uniqueCropTypes = [...new Set(produceListings.map(p => p.cropName))];
   const watchDeliveryMethod = form.watch('deliveryMethod');
   const watchedItems = form.watch('items');
+  const formatAddressForDisplay = (addr: Address) => `${addr.recipientName}, ${addr.address}, ${addr.contactPhone}`;
 
   return (
     <div>
@@ -358,7 +360,7 @@ export default function BuyerDashboard() {
                                         </FormControl>
                                         <SelectContent>
                                         {savedAddresses.length > 0 ? savedAddresses.map((addr, i) => (
-                                            <SelectItem key={i} value={addr}>{addr}</SelectItem>
+                                            <SelectItem key={i} value={formatAddressForDisplay(addr)}>{formatAddressForDisplay(addr)}</SelectItem>
                                         )) : (
                                             <div className="p-2 text-sm text-muted-foreground">No saved addresses. Please add one in your profile.</div>
                                         )}
@@ -441,6 +443,11 @@ export default function BuyerDashboard() {
                     className="rounded-t-lg"
                     data-ai-hint={produce.photoHint}
                   />
+                   {produce.isOrganic && (
+                    <Badge variant="secondary" className="absolute top-2 left-2 bg-green-100 text-green-800 border-green-200">
+                        <Leaf className="mr-1 h-3 w-3" /> Organic
+                    </Badge>
+                  )}
                 </div>
               </CardHeader>
               <CardContent className="p-4 flex-grow space-y-2">

@@ -22,6 +22,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { Separator } from '@/components/ui/separator';
 
 const signupSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters.'),
@@ -33,6 +34,15 @@ const signupSchema = z.object({
   role: z.enum(['farmer', 'buyer'], {
     required_error: 'You need to select a role.',
   }),
+  buyerType: z.enum(['individual', 'institutional']).optional(),
+}).refine(data => {
+    if (data.role === 'buyer') {
+        return !!data.buyerType;
+    }
+    return true;
+}, {
+    message: "Please select a buyer type.",
+    path: ["buyerType"],
 });
 
 export default function SignupPage() {
@@ -51,6 +61,8 @@ export default function SignupPage() {
       state: '',
     },
   });
+  
+  const watchRole = form.watch('role');
 
   async function onSubmit(values: z.infer<typeof signupSchema>) {
     setIsLoading(true);
@@ -79,6 +91,72 @@ export default function SignupPage() {
         
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+             <FormField
+              control={form.control}
+              name="role"
+              render={({ field }) => (
+                <FormItem className="space-y-3">
+                  <FormLabel>I am registering as a...</FormLabel>
+                  <FormControl>
+                    <RadioGroup
+                      onValueChange={field.onChange}
+                      defaultValue={field.value}
+                      className="flex space-x-4"
+                    >
+                      <FormItem className="flex items-center space-x-2 space-y-0">
+                        <FormControl>
+                          <RadioGroupItem value="farmer" />
+                        </FormControl>
+                        <FormLabel className="font-normal">Farmer</FormLabel>
+                      </FormItem>
+                      <FormItem className="flex items-center space-x-2 space-y-0">
+                        <FormControl>
+                          <RadioGroupItem value="buyer" />
+                        </FormControl>
+                        <FormLabel className="font-normal">Buyer</FormLabel>
+                      </FormItem>
+                    </RadioGroup>
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            
+            {watchRole === 'buyer' && (
+               <FormField
+              control={form.control}
+              name="buyerType"
+              render={({ field }) => (
+                <FormItem className="space-y-3">
+                  <FormLabel>I am an...</FormLabel>
+                  <FormControl>
+                    <RadioGroup
+                      onValueChange={field.onChange}
+                      defaultValue={field.value}
+                      className="flex space-x-4"
+                    >
+                      <FormItem className="flex items-center space-x-2 space-y-0">
+                        <FormControl>
+                          <RadioGroupItem value="individual" />
+                        </FormControl>
+                        <FormLabel className="font-normal">Individual Buyer</FormLabel>
+                      </FormItem>
+                      <FormItem className="flex items-center space-x-2 space-y-0">
+                        <FormControl>
+                          <RadioGroupItem value="institutional" />
+                        </FormControl>
+                        <FormLabel className="font-normal">Institutional Buyer</FormLabel>
+                      </FormItem>
+                    </RadioGroup>
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            )}
+            
+            <Separator />
+            
             <FormField
               control={form.control}
               name="name"
@@ -159,36 +237,7 @@ export default function SignupPage() {
                 </FormItem>
               )}
             />
-            <FormField
-              control={form.control}
-              name="role"
-              render={({ field }) => (
-                <FormItem className="space-y-3">
-                  <FormLabel>I am a...</FormLabel>
-                  <FormControl>
-                    <RadioGroup
-                      onValueChange={field.onChange}
-                      defaultValue={field.value}
-                      className="flex space-x-4"
-                    >
-                      <FormItem className="flex items-center space-x-2 space-y-0">
-                        <FormControl>
-                          <RadioGroupItem value="farmer" />
-                        </FormControl>
-                        <FormLabel className="font-normal">Farmer</FormLabel>
-                      </FormItem>
-                      <FormItem className="flex items-center space-x-2 space-y-0">
-                        <FormControl>
-                          <RadioGroupItem value="buyer" />
-                        </FormControl>
-                        <FormLabel className="font-normal">Buyer</FormLabel>
-                      </FormItem>
-                    </RadioGroup>
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+            
             <Button type="submit" className="w-full bg-accent hover:bg-accent/90 text-accent-foreground" disabled={isLoading}>
               {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Create Account

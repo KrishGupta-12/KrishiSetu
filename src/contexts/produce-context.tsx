@@ -13,6 +13,7 @@ export interface Produce {
   photoUrl: string;
   photoHint: string;
   status: 'Available' | 'Reserved' | 'Sold';
+  isOrganic?: boolean;
 }
 
 interface ProduceContextType {
@@ -35,6 +36,7 @@ const initialProduce: Produce[] = [
         photoUrl: PlaceHolderImages.find(p => p.id === 'produce-1')?.imageUrl || '',
         photoHint: PlaceHolderImages.find(p => p.id === 'produce-1')?.imageHint || 'tomatoes',
         status: 'Available',
+        isOrganic: true,
     },
     {
         id: 'prod-2',
@@ -46,6 +48,7 @@ const initialProduce: Produce[] = [
         photoUrl: PlaceHolderImages.find(p => p.id === 'produce-2')?.imageUrl || '',
         photoHint: PlaceHolderImages.find(p => p.id === 'produce-2')?.imageHint || 'corn',
         status: 'Available',
+        isOrganic: false,
     },
      {
         id: 'prod-3',
@@ -57,6 +60,7 @@ const initialProduce: Produce[] = [
         photoUrl: PlaceHolderImages.find(p => p.id === 'produce-3')?.imageUrl || '',
         photoHint: PlaceHolderImages.find(p => p.id === 'produce-3')?.imageHint || 'wheat',
         status: 'Sold',
+        isOrganic: false,
     },
 ];
 

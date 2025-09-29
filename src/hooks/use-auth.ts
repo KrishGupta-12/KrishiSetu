@@ -10,4 +10,4 @@ export const useAuth = () => {
     return context;
 };
 
-export type { User, UserRole, UserStatus } from '@/contexts/auth-context';
+export type { User, UserRole, UserStatus, BuyerType, Address } from '@/contexts/auth-context';

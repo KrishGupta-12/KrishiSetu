@@ -36,7 +36,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { useProduce } from '@/hooks/use-produce';
-import { MoreHorizontal, Trash2 } from 'lucide-react';
+import { MoreHorizontal, Trash2, Leaf } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -92,6 +92,7 @@ export default function AdminListingsPage() {
                 <TableHead>Quantity</TableHead>
                 <TableHead>Price</TableHead>
                 <TableHead>Status</TableHead>
+                <TableHead>Attributes</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
@@ -109,6 +110,13 @@ export default function AdminListingsPage() {
                     <Badge variant={listing.status === 'Available' ? 'outline' : listing.status === 'Sold' ? 'destructive' : 'secondary'} className={listing.status === 'Available' ? 'bg-green-100 text-green-800 border-green-200' : ''}>
                       {listing.status}
                     </Badge>
+                  </TableCell>
+                   <TableCell>
+                    {listing.isOrganic && (
+                      <Badge variant="secondary" className="bg-green-100 text-green-800 border-green-200">
+                        <Leaf className="mr-1 h-3 w-3" /> Organic
+                      </Badge>
+                    )}
                   </TableCell>
                   <TableCell className="text-right">
                     <DropdownMenu>

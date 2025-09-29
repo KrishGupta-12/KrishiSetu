@@ -12,6 +12,13 @@ import { useRouter } from 'next/navigation';
 
 export type UserRole = 'admin' | 'farmer' | 'buyer';
 export type UserStatus = 'Active' | 'Verified' | 'Pending' | 'Rejected' | 'Inactive' | 'On Hold';
+export type BuyerType = 'individual' | 'institutional';
+
+export interface Address {
+    recipientName: string;
+    contactPhone: string;
+    address: string;
+}
 
 export interface User {
   id: string;
@@ -21,8 +28,9 @@ export interface User {
   digitalId?: string;
   status?: UserStatus;
   reason?: string; // For rejection or on-hold status
-  primaryAddress?: string;
-  additionalAddresses?: string[];
+  primaryAddress?: Address;
+  additionalAddresses?: Address[];
+  buyerType?: BuyerType;
 }
 
 interface AuthContextType {
@@ -64,10 +72,19 @@ const demoUsers: Record<string, User> = {
     role: 'buyer',
     name: 'Priya Sharma',
     status: 'Active',
-    digitalId: 'KRS-BUY-12345',
-    primaryAddress: '123, Main Bazaar, Pune, Maharashtra - 411001',
+    digitalId: `BUY-${new Date().getFullYear()}-0001`,
+    buyerType: 'institutional',
+    primaryAddress: {
+        recipientName: 'Priya Sharma (Self)',
+        contactPhone: '9876543210',
+        address: '123, Main Bazaar, Pune, Maharashtra - 411001',
+    },
     additionalAddresses: [
-        '456, Corporate Plaza, MG Road, Pune, Maharashtra - 411002',
+       {
+        recipientName: 'Warehouse Manager',
+        contactPhone: '9876543211',
+        address: '456, Corporate Plaza, MG Road, Pune, Maharashtra - 411002',
+       }
     ]
   },
   'admin@krishisetu.com': {
