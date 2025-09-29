@@ -185,7 +185,7 @@ export default function ProfilePage() {
                                 <circle cx="50" cy="50" r="45" fill="none" strokeWidth="10" 
                                     className={`stroke-current ${getTrustScoreColor(trustScore.trustScore).replace('bg-', 'text-')}`}
                                     strokeDasharray={`${2 * Math.PI * 45 * (trustScore.trustScore / 100)} ${2 * Math.PI * 45}`}
-                                    strokeDashoffset={`${(2 * Math.PI * 45) / 4}`}
+                                    strokeDashoffset="0"
                                     transform="rotate(-90 50 50)"
                                 />
                             </svg>
