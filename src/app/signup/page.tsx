@@ -69,7 +69,7 @@ export default function SignupPage() {
   async function onSubmit(values: z.infer<typeof signupSchema>) {
     setIsLoading(true);
     try {
-      await signup(values.name, values.email, values.password, values.role, values.buyerType);
+      await signup(values.name, values.email, values.password, values.role, values.phone, values.city, values.state, values.buyerType);
       toast({
         title: 'Account Created!',
         description: 'Your account has been successfully created. Please log in.',

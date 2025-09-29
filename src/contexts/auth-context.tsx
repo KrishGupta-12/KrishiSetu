@@ -40,13 +40,17 @@ export interface User {
   buyerType?: BuyerType;
   primaryAddress?: Address;
   additionalAddresses?: Address[];
+  // Farmer specific
+  phone?: string;
+  state?: string;
+  city?: string;
 }
 
 interface AuthContextType {
   user: User | null;
   loading: boolean;
   login: (email: string, pass: string) => Promise<void>;
-  signup: (name: string, email: string, pass: string, role: UserRole, buyerType?: BuyerType) => Promise<void>;
+  signup: (name: string, email: string, pass: string, role: UserRole, phone: string, city: string, state: string, buyerType?: BuyerType) => Promise<void>;
   logout: () => void;
   updateUserStatus: (userId: string, status: UserStatus, reason?: string) => Promise<void>;
   updateUserProfile: (userId: string, data: Partial<User>) => Promise<void>;
@@ -86,7 +90,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await signInWithEmailAndPassword(auth, email, pass);
   };
   
-  const signup = async (name: string, email: string, pass: string, role: UserRole, buyerType?: BuyerType) => {
+  const signup = async (name: string, email: string, pass: string, role: UserRole, phone: string, city: string, state: string, buyerType?: BuyerType) => {
       const userCredential = await createUserWithEmailAndPassword(auth, email, pass);
       const fbUser = userCredential.user;
       
@@ -100,6 +104,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           name,
           role,
           digitalId,
+          phone,
+          city,
+          state,
           status: role === 'farmer' ? 'Pending' : 'Active',
           ...(role === 'buyer' && { buyerType: buyerType || 'individual' })
       }
@@ -107,6 +114,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         ...newUser,
         createdAt: serverTimestamp(),
       });
+
+      if (role === 'farmer') {
+          await setDoc(doc(db, "farmers", digitalId), {
+              name: name,
+              contact: phone,
+              city: city,
+              state: state,
+          });
+      }
   };
 
   const logout = async () => {

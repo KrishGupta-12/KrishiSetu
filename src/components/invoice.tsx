@@ -2,7 +2,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { doc, getDoc, query, collection, where, getDocs } from 'firebase/firestore';
+import { doc, getDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { Logo } from '@/components/logo';
 import {
@@ -21,7 +21,16 @@ import type { Order } from '@/hooks/use-inquiries';
 export interface FarmerDetails {
     name: string;
     contact: string;
+    city: string;
+    state: string;
     trustScore: number;
+}
+
+interface FarmerData {
+    name: string;
+    contact: string;
+    city: string;
+    state: string;
 }
 
 interface TrustScore {
@@ -41,16 +50,14 @@ export function Invoice({ order, user, farmerId }: InvoiceProps) {
     const fetchFarmerDetails = async () => {
         if (!farmerId) return;
         try {
-            // 1. Fetch user data for name and contact by querying for the digitalId
-            const q = query(collection(db, 'users'), where('digitalId', '==', farmerId));
-            const userSnapshot = await getDocs(q);
+            const farmerRef = doc(db, 'farmers', farmerId);
+            const farmerSnap = await getDoc(farmerRef);
 
-            let farmerData: Partial<User> = {};
-            if (!userSnapshot.empty) {
-                farmerData = userSnapshot.docs[0].data();
+            let farmerData: FarmerData = { name: 'N/A', contact: 'N/A', city: 'N/A', state: 'N/A' };
+            if (farmerSnap.exists()) {
+                farmerData = farmerSnap.data() as FarmerData;
             }
 
-            // 2. Fetch trust score
             const trustScoreRef = doc(db, 'trustScores', farmerId);
             const trustScoreSnap = await getDoc(trustScoreRef);
             let score = 0;
@@ -59,8 +66,7 @@ export function Invoice({ order, user, farmerId }: InvoiceProps) {
             }
 
             setFarmerDetails({
-                name: farmerData.name || 'N/A',
-                contact: farmerData.primaryAddress?.contactPhone || 'N/A',
+                ...farmerData,
                 trustScore: score
             });
 
@@ -106,6 +112,7 @@ export function Invoice({ order, user, farmerId }: InvoiceProps) {
                 <p><strong>{farmerDetails.name}</strong></p>
                 <p className="text-gray-600">Farmer ID: {order.farmerId}</p>
                 <p className="text-gray-600">Contact: {farmerDetails.contact}</p>
+                 <p className="text-gray-600">Location: {farmerDetails.city}, {farmerDetails.state}</p>
                 <p className="text-gray-600">Trust Score: <strong>{farmerDetails.trustScore}/100</strong></p>
             </>
           ) : (
