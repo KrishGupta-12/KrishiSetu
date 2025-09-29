@@ -81,7 +81,7 @@ export default function TrustScoresPage() {
             const trustScoreDoc = await transaction.get(trustScoreRef);
             
             let currentData: Partial<TrustScore> = {
-                profileVerified: true, // Default to true as they are farmers
+                profileVerified: true,
                 buyerRatingsAvg: 0,
                 transactionReliability: 30,
                 cropHistoryScore: 0,
@@ -94,9 +94,8 @@ export default function TrustScoresPage() {
 
             const updatedData = { ...currentData, ...newScores } as TrustScore;
             
-            const profileScore = 20; // Always 20 for a verified farmer
+            const profileScore = 20;
             
-            // If no ratings, default to a perfect score of 20.
             const ratingScore = (updatedData.buyerRatingsAvg && updatedData.buyerRatingsAvg > 0)
                 ? (updatedData.buyerRatingsAvg / 5) * 20
                 : 20;
