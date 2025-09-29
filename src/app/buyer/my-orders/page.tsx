@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useState } from 'react';
@@ -182,7 +183,7 @@ export default function MyOrdersPage() {
                     <TableCell className="font-medium">{order.id.substring(0, 8)}</TableCell>
                     <TableCell>{order.createdAt instanceof Timestamp ? order.createdAt.toDate().toLocaleDateString() : 'Processing...'}</TableCell>
                     <TableCell>{order.farmerName}</TableCell>
-                    <TableCell>₹{order.totalPayable.toFixed(2)}</TableCell>
+                    <TableCell>Rs. {order.totalPayable.toFixed(2)}</TableCell>
                     <TableCell>
                       {getStatusBadge(order.status)}
                     </TableCell>

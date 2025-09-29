@@ -1,4 +1,5 @@
 
+
 'use client';
 import { useState, useEffect, useMemo } from 'react';
 import {
@@ -34,11 +35,11 @@ interface TrustScore {
 const chartConfig: ChartConfig = {
   users: { label: "New Users", color: "hsl(var(--chart-1))" },
   listings: { label: "New Listings", color: "hsl(var(--chart-2))" },
-  sales: { label: "Sales (Rs.)", color: "hsl(var(--chart-3))" },
+  sales: { label: "Sales (Rs. )", color: "hsl(var(--chart-3))" },
 };
 
 const regionalConfig: ChartConfig = {
-    sales: { label: "Sales (Rs.)", color: "hsl(var(--chart-1))" },
+    sales: { label: "Sales (Rs. )", color: "hsl(var(--chart-1))" },
     farmers: { label: "Active Farmers", color: "hsl(var(--chart-2))" },
 };
 
