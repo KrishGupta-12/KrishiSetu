@@ -2,7 +2,7 @@
 'use client';
 
 import Image from 'next/image';
-import { useState, useMemo, useEffect, useCallback } from 'react';
+import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import * as z from 'zod';
@@ -117,9 +117,25 @@ export default function BuyerDashboard() {
   const [itemQuantities, setItemQuantities] = useState<Record<string, number>>({});
   const cartRef = useRef<CartItem[]>([]);
 
+  const showAddToCartToast = useCallback((quantity: number, cropName: string) => {
+    toast({
+      title: 'Added to Cart',
+      description: `${quantity} unit(s) of ${cropName} has been added.`,
+    });
+  }, [toast]);
+  
   useEffect(() => {
+    // This effect runs when the cart changes.
+    // It compares the new cart with the previous state to see if an item was added.
+    if (cart.length > cartRef.current.length) {
+        const lastItem = cart[cart.length-1];
+        if(lastItem) {
+          showAddToCartToast(lastItem.requestedQuantity, lastItem.cropName);
+        }
+    }
+    // Update the ref to the current cart state for the next render.
     cartRef.current = cart;
-  }, [cart]);
+  }, [cart, showAddToCartToast]);
 
 
   useEffect(() => {
@@ -130,7 +146,7 @@ export default function BuyerDashboard() {
             setMarketData(data);
         } catch (error) {
             console.error("Failed to fetch market data:", error);
-            // Silently fail, do not show toast during render.
+            // Silently fail for the user.
         } finally {
             setLoadingMarketData(false);
         }
@@ -156,13 +172,6 @@ export default function BuyerDashboard() {
     },
   });
 
-  const showAddToCartToast = useCallback((quantity: number, cropName: string) => {
-    toast({
-      title: 'Added to Cart',
-      description: `${quantity} unit(s) of ${cropName} has been added.`,
-    });
-  }, [toast]);
-
   const addToCart = (produce: Produce) => {
     const quantity = itemQuantities[produce.id] || 1;
     
@@ -179,7 +188,7 @@ export default function BuyerDashboard() {
                     title: 'Not enough stock',
                     description: `Cannot add more than the available ${produce.quantity} units.`,
                 });
-                return newCart;
+                return newCart; // Return original cart if stock is insufficient
             }
             newCart[existingItemIndex].requestedQuantity = newQuantity;
         } else {
@@ -196,7 +205,6 @@ export default function BuyerDashboard() {
             });
         }
         
-        showAddToCartToast(quantity, produce.cropName);
         setItemQuantities(prev => ({...prev, [produce.id]: 1}));
 
         return newCart;
@@ -563,4 +571,3 @@ export default function BuyerDashboard() {
     </div>
   );
 }
-
