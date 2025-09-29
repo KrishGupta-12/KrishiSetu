@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import Image from 'next/image';
 import {
   Card,
@@ -40,6 +40,7 @@ import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { useToast } from '@/hooks/use-toast';
 
 type VerificationStatus = 'Pending' | 'Approved' | 'Rejected' | 'On Hold';
+type TabStatus = VerificationStatus | 'All';
 
 const initialVerifications = [
   { id: 'ver-1', farmerName: 'Sita Devi', submissionDate: '2024-07-20', status: 'Pending' as VerificationStatus, details: {
@@ -63,6 +64,7 @@ const initialVerifications = [
 export default function AdminVerificationsPage() {
   const [verifications, setVerifications] = useState(initialVerifications);
   const [selectedVerification, setSelectedVerification] = useState<any | null>(null);
+  const [activeTab, setActiveTab] = useState<TabStatus>('Pending');
   const { toast } = useToast();
 
   const handleStatusChange = (id: string, status: VerificationStatus) => {
@@ -76,11 +78,16 @@ export default function AdminVerificationsPage() {
     setSelectedVerification(null);
   };
 
-  const statusCounts = verifications.reduce((acc, v) => {
+  const statusCounts = useMemo(() => verifications.reduce((acc, v) => {
     acc[v.status] = (acc[v.status] || 0) + 1;
     acc.All = (acc.All || 0) + 1;
     return acc;
-  }, {} as Record<string, number>);
+  }, { All: 0, Pending: 0, Approved: 0, Rejected: 0, 'On Hold': 0 } as Record<TabStatus, number>), [verifications]);
+  
+  const filteredVerifications = useMemo(() => {
+    if (activeTab === 'All') return verifications;
+    return verifications.filter(v => v.status === activeTab);
+  }, [verifications, activeTab]);
 
   return (
     <div className="space-y-6">
@@ -92,9 +99,9 @@ export default function AdminVerificationsPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <Tabs defaultValue="Pending">
+          <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as TabStatus)}>
             <TabsList className="grid w-full grid-cols-5 mb-4">
-              {['All', 'Pending', 'Approved', 'Rejected', 'On Hold'].map(status => (
+              {(['All', 'Pending', 'Approved', 'Rejected', 'On Hold'] as TabStatus[]).map(status => (
                   <TabsTrigger key={status} value={status}>{status} ({statusCounts[status] || 0})</TabsTrigger>
               ))}
             </TabsList>
@@ -108,7 +115,7 @@ export default function AdminVerificationsPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {verifications.map((verification) => (
+                {filteredVerifications.map((verification) => (
                   <TableRow key={verification.id}>
                     <TableCell className="font-medium">{verification.farmerName}</TableCell>
                     <TableCell>{verification.submissionDate}</TableCell>
