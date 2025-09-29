@@ -335,7 +335,7 @@ export default function BuyerDashboard() {
                             </FormItem>
                         )}/>
                         {watchDeliveryMethod === 'delivery' && (
-                             <FormField control={form<  `.control} name="deliveryAddress" render={({ field }) => (
+                             <FormField control={form.control} name="deliveryAddress" render={({ field }) => (
                                 <FormItem>
                                     <FormLabel>Delivery Address</FormLabel>
                                     <FormControl><Input placeholder="Enter your full delivery address" {...field} /></FormControl>
@@ -478,5 +478,3 @@ export default function BuyerDashboard() {
     </div>
   );
 }
-
-    
