@@ -31,6 +31,7 @@ interface Dispute {
   orderId: string;
   buyerId: string;
   farmerId: string;
+  farmerAuthUid: string;
   reason: string;
   status: 'open' | 'closed';
   resolution?: 'in_favor_of_buyer' | 'in_favor_of_farmer' | 'mutual';
@@ -47,7 +48,7 @@ export default function FarmerDisputesPage() {
 
   useEffect(() => {
     if (!user) return;
-    const disputesQuery = query(collection(db, 'disputes'), where('farmerId', '==', user.digitalId));
+    const disputesQuery = query(collection(db, 'disputes'), where('farmerAuthUid', '==', user.id));
     const unsubscribe = onSnapshot(disputesQuery, snapshot => {
       const disputesData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Dispute));
       setDisputes(disputesData.sort((a,b) => b.createdAt.toMillis() - a.createdAt.toMillis()));

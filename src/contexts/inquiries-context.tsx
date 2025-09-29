@@ -2,7 +2,7 @@
 'use client';
 
 import React, { createContext, useState, useContext, ReactNode, useEffect } from 'react';
-import { collection, addDoc, updateDoc, onSnapshot, doc, query, where, orderBy, serverTimestamp, Timestamp, getDocs } from 'firebase/firestore';
+import { collection, addDoc, updateDoc, onSnapshot, doc, query, where, orderBy, serverTimestamp, Timestamp, getDocs, getDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useAuth, User } from '@/hooks/use-auth';
 import { updateDoc as updateProduceDoc } from 'firebase/firestore';
@@ -20,6 +20,7 @@ export interface Order {
   buyerId: string; // buyer's auth uid
   buyerName: string;
   farmerId: string; // farmer's digital id
+  farmerAuthUid?: string; // farmer's auth uid
   farmerName: string; // farmer's name
   crops: OrderCrop[];
   subtotal: number;
@@ -37,7 +38,7 @@ export interface Order {
 
 interface OrderContextType {
   orders: Order[];
-  createOrder: (orderData: Omit<Order, 'id' | 'createdAt'>) => Promise<void>;
+  createOrder: (orderData: Omit<Order, 'id' | 'createdAt' | 'farmerAuthUid'>) => Promise<void>;
   updateOrderStatus: (orderId: string, status: Order['status']) => Promise<void>;
 }
 
@@ -59,7 +60,7 @@ export const OrderProvider = ({ children }: { children: ReactNode }) => {
     } else if (user.role === 'buyer') {
       q = query(collection(db, 'orders'), where('buyerId', '==', user.id), orderBy('createdAt', 'desc'));
     } else { // farmer
-      if (!user.digitalId) { // Add a guard for farmer's digitalId
+      if (!user.digitalId) { 
         setOrders([]);
         return;
       }
@@ -76,9 +77,18 @@ export const OrderProvider = ({ children }: { children: ReactNode }) => {
     return () => unsubscribe();
   }, [user]);
 
-  const createOrder = async (orderData: Omit<Order, 'id' | 'createdAt'>) => {
+  const createOrder = async (orderData: Omit<Order, 'id' | 'createdAt' | 'farmerAuthUid'>) => {
+     const farmerUserQuery = query(collection(db, 'users'), where('digitalId', '==', orderData.farmerId));
+     const farmerUserSnap = await getDocs(farmerUserQuery);
+
+     let farmerAuthUid: string | undefined;
+     if (!farmerUserSnap.empty) {
+         farmerAuthUid = farmerUserSnap.docs[0].id;
+     }
+
     await addDoc(collection(db, 'orders'), {
         ...orderData,
+        farmerAuthUid,
         createdAt: serverTimestamp(),
     });
   };

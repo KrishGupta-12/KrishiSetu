@@ -96,7 +96,7 @@ export default function ProducePage() {
     };
     
     if (editingId) {
-      await updateProduce(editingId, produceData);
+      await updateProduce(editingId, produceData, user.id);
       toast({ title: 'Listing Updated', description: `${values.cropName} has been updated.` });
       setEditingId(null);
     } else {

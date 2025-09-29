@@ -116,12 +116,13 @@ export default function MyOrdersPage() {
   };
 
   const handleDisputeSubmit = async (values: z.infer<typeof disputeSchema>) => {
-    if (!user || !selectedOrderForDispute) return;
+    if (!user || !selectedOrderForDispute || !selectedOrderForDispute.farmerAuthUid) return;
 
     await addDoc(collection(db, 'disputes'), {
       orderId: selectedOrderForDispute.id,
       buyerId: user.id,
       farmerId: selectedOrderForDispute.farmerId,
+      farmerAuthUid: selectedOrderForDispute.farmerAuthUid,
       status: 'open',
       reason: values.reason,
       conversation: [

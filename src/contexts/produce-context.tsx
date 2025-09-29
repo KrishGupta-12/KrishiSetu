@@ -9,6 +9,7 @@ import { User } from './auth-context';
 export interface Produce {
   id: string;
   farmerId: string; // farmer's digital id
+  farmerAuthUid: string; // farmer's auth uid
   cropName: string;
   quantity: number;
   unitPrice: number;
@@ -23,8 +24,8 @@ export interface Produce {
 
 interface ProduceContextType {
   produceListings: Produce[];
-  addProduce: (produce: Omit<Produce, 'id' | 'listedAt' | 'farmerId' | 'farmerName' | 'farmerTrustScore'>, user: User) => Promise<void>;
-  updateProduce: (id: string, updates: Partial<Omit<Produce, 'id' | 'listedAt' | 'farmerId' | 'farmerName' | 'farmerTrustScore'>>) => Promise<void>;
+  addProduce: (produce: Omit<Produce, 'id' | 'listedAt' | 'farmerId' | 'farmerName' | 'farmerTrustScore' | 'farmerAuthUid'>, user: User) => Promise<void>;
+  updateProduce: (id: string, updates: Partial<Omit<Produce, 'id' | 'listedAt' | 'farmerId' | 'farmerName' | 'farmerTrustScore' | 'farmerAuthUid'>>, authUid: string) => Promise<void>;
   deleteProduce: (id: string) => Promise<void>;
 }
 
@@ -42,7 +43,7 @@ export const ProduceProvider = ({ children }: { children: ReactNode }) => {
     return () => unsubscribe();
   }, []);
 
-  const addProduce = async (produce: Omit<Produce, 'id' | 'listedAt' | 'farmerId' | 'farmerName' | 'farmerTrustScore'>, user: User) => {
+  const addProduce = async (produce: Omit<Produce, 'id' | 'listedAt' | 'farmerId' | 'farmerName' | 'farmerTrustScore' | 'farmerAuthUid'>, user: User) => {
     if (!user) throw new Error("User must be logged in to add produce.");
 
     const trustScoreRef = doc(db, 'trustScores', user.digitalId);
@@ -59,15 +60,18 @@ export const ProduceProvider = ({ children }: { children: ReactNode }) => {
     await addDoc(collection(db, 'produce'), {
       ...produce,
       farmerId: user.digitalId,
+      farmerAuthUid: user.id,
       farmerName: user.name,
       farmerTrustScore: trustScore,
       listedAt: serverTimestamp(),
     });
   };
   
-  const updateProduce = async (id: string, updates: Partial<Omit<Produce, 'id' | 'listedAt' | 'farmerId' | 'farmerName' | 'farmerTrustScore'>>) => {
+  const updateProduce = async (id: string, updates: Partial<Omit<Produce, 'id' | 'listedAt' | 'farmerId' | 'farmerName' | 'farmerTrustScore' | 'farmerAuthUid'>>, authUid: string) => {
     const produceDocRef = doc(db, 'produce', id);
-    await updateDoc(produceDocRef, updates);
+    // Include farmerAuthUid in updates to pass security rules if it's not already there
+    const updateData = { ...updates, farmerAuthUid: authUid };
+    await updateDoc(produceDocRef, updateData);
   }
   
   const deleteProduce = async (id: string) => {
