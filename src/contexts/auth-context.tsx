@@ -14,7 +14,7 @@ import {
   signInWithEmailAndPassword,
   signOut,
 } from 'firebase/auth';
-import { doc, setDoc, onSnapshot, updateDoc } from 'firebase/firestore';
+import { doc, setDoc, onSnapshot, updateDoc, serverTimestamp, Timestamp } from 'firebase/firestore';
 import { auth, db } from '@/lib/firebase';
 
 export type UserRole = 'admin' | 'farmer' | 'buyer';
@@ -33,6 +33,7 @@ export interface User {
   name: string;
   role: UserRole;
   digitalId: string;
+  createdAt: Timestamp;
   status?: UserStatus;
   reason?: string; // Reason for rejection/hold
   // Buyer specific
@@ -94,7 +95,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const rolePrefix = role === 'farmer' ? 'F' : 'B';
       const digitalId = `KRISHI-${rolePrefix}-${year}-${randomNum}`;
 
-      const newUser: Omit<User, 'id'> = {
+      const newUser: Omit<User, 'id' | 'createdAt'> = {
           email: fbUser.email!,
           name,
           role,
@@ -102,7 +103,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           status: role === 'farmer' ? 'Pending' : 'Active',
           ...(role === 'buyer' && { buyerType: buyerType || 'individual' })
       }
-      await setDoc(doc(db, "users", fbUser.uid), newUser);
+      await setDoc(doc(db, "users", fbUser.uid), {
+        ...newUser,
+        createdAt: serverTimestamp(),
+      });
   };
 
   const logout = async () => {

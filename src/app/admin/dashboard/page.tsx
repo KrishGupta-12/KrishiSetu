@@ -8,6 +8,7 @@ import {
   UserCheck,
 } from 'lucide-react';
 import { useState, useEffect } from 'react';
+import { format } from 'date-fns';
 
 import {
   Card,
@@ -33,17 +34,8 @@ import {
 } from "@/components/ui/chart"
 import { Bar as BarRechart, BarChart as RechartsBarChart, CartesianGrid, XAxis, YAxis } from "recharts"
 import { db } from '@/lib/firebase';
-import { collection, onSnapshot, query, where } from 'firebase/firestore';
+import { collection, onSnapshot, query, where, Timestamp } from 'firebase/firestore';
 
-
-const chartData = [
-  { month: "January", users: 186, listings: 80 },
-  { month: "February", users: 305, listings: 200 },
-  { month: "March", users: 237, listings: 120 },
-  { month: "April", users: 73, listings: 190 },
-  { month: "May", users: 209, listings: 130 },
-  { month: "June", users: 214, listings: 140 },
-]
 
 const chartConfig = {
   users: {
@@ -58,11 +50,56 @@ const chartConfig = {
 
 export default function AdminDashboard() {
     const [totalUsers, setTotalUsers] = useState(0);
+    const [produceListingsCount, setProduceListingsCount] = useState(0);
+    const [aiAdvisoriesCount, setAiAdvisoriesCount] = useState(0);
     const [pendingVerifications, setPendingVerifications] = useState(0);
+    const [chartData, setChartData] = useState([]);
 
     useEffect(() => {
         const usersUnsubscribe = onSnapshot(collection(db, 'users'), (snapshot) => {
             setTotalUsers(snapshot.size);
+            
+            const monthlyUserCounts = snapshot.docs.reduce((acc, doc) => {
+                const user = doc.data();
+                if (user.createdAt instanceof Timestamp) {
+                    const month = format(user.createdAt.toDate(), 'yyyy-MM');
+                    acc[month] = (acc[month] || 0) + 1;
+                }
+                return acc;
+            }, {});
+
+            setChartData(prev => {
+                 const newChartData = {...prev};
+                 Object.keys(monthlyUserCounts).forEach(month => {
+                     newChartData[month] = {...newChartData[month], month, users: monthlyUserCounts[month]};
+                 });
+                 return Object.values(newChartData).sort((a: any,b: any) => a.month.localeCompare(b.month));
+            });
+        });
+
+        const produceUnsubscribe = onSnapshot(collection(db, 'produce'), (snapshot) => {
+            setProduceListingsCount(snapshot.size);
+            
+            const monthlyProduceCounts = snapshot.docs.reduce((acc, doc) => {
+                const produce = doc.data();
+                if (produce.listedAt instanceof Timestamp) {
+                    const month = format(produce.listedAt.toDate(), 'yyyy-MM');
+                    acc[month] = (acc[month] || 0) + 1;
+                }
+                return acc;
+            }, {});
+
+             setChartData(prev => {
+                 const newChartData = {...prev};
+                 Object.keys(monthlyProduceCounts).forEach(month => {
+                     newChartData[month] = {...newChartData[month], month, listings: monthlyProduceCounts[month]};
+                 });
+                 return Object.values(newChartData).sort((a: any, b: any) => a.month.localeCompare(b.month));
+            });
+        });
+
+        const advisoriesUnsubscribe = onSnapshot(collection(db, 'cropDoctorHistory'), (snapshot) => {
+            setAiAdvisoriesCount(snapshot.size);
         });
 
         const verificationsQuery = query(collection(db, 'farmerVerifications'), where('status', '==', 'pending'));
@@ -72,6 +109,8 @@ export default function AdminDashboard() {
 
         return () => {
             usersUnsubscribe();
+            produceUnsubscribe();
+            advisoriesUnsubscribe();
             verificationsUnsubscribe();
         };
     }, []);
@@ -86,7 +125,6 @@ export default function AdminDashboard() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{totalUsers}</div>
-            <p className="text-xs text-muted-foreground">+2 from last month (mock)</p>
           </CardContent>
         </Card>
         <Card>
@@ -97,8 +135,7 @@ export default function AdminDashboard() {
             <ShoppingBasket className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">+2350</div>
-            <p className="text-xs text-muted-foreground">+180.1% from last month (mock)</p>
+            <div className="text-2xl font-bold">{produceListingsCount}</div>
           </CardContent>
         </Card>
          <Card
@@ -121,8 +158,7 @@ export default function AdminDashboard() {
             <Activity className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">+12,234</div>
-            <p className="text-xs text-muted-foreground">+19% from last month (mock)</p>
+            <div className="text-2xl font-bold">{aiAdvisoriesCount}</div>
           </CardContent>
         </Card>
       </div>
@@ -131,7 +167,7 @@ export default function AdminDashboard() {
         <Card className="lg:col-span-4">
           <CardHeader>
             <CardTitle>Platform Growth</CardTitle>
-            <CardDescription>User and produce listing trends (mock data).</CardDescription>
+            <CardDescription>User and produce listing trends.</CardDescription>
           </CardHeader>
           <CardContent className="pl-2">
             <ChartContainer config={chartConfig} className="h-[300px] w-full">
@@ -142,7 +178,7 @@ export default function AdminDashboard() {
                   tickLine={false}
                   tickMargin={10}
                   axisLine={false}
-                  tickFormatter={(value) => value.slice(0, 3)}
+                  tickFormatter={(value) => format(new Date(value), 'MMM')}
                 />
                 <YAxis />
                 <ChartTooltip
