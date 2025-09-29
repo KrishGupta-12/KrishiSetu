@@ -27,7 +27,7 @@ export default function IncomingRequestsPage() {
     const { orders, updateOrderStatus } = useOrders();
     const { toast } = useToast();
 
-    const farmerOrders = orders.filter(o => o.farmerId === user.id);
+    const farmerOrders = orders.filter(o => o.farmerId === user.digitalId);
 
     const handleAccept = async (orderId: string) => {
         await updateOrderStatus(orderId, 'confirmed');
@@ -86,11 +86,11 @@ export default function IncomingRequestsPage() {
                                     <AccordionContent>
                                         <div className="space-y-4 px-2">
                                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
-                                                <div className="flex items-center gap-2"><UserIcon className="h-4 w-4 text-muted-foreground" /> <strong>Buyer:</strong> {order.buyerName} ({order.buyerId})</div>
+                                                <div className="flex items-center gap-2"><UserIcon className="h-4 w-4 text-muted-foreground" /> <strong>Buyer:</strong> {order.buyerName} ({order.buyerId.substring(0, 8)}...)</div>
                                                 <div className="flex items-center gap-2 col-span-full">
                                                     {order.collectionMode === 'HOME DELIVERY' ? <Truck className="h-4 w-4 text-muted-foreground" /> : <Warehouse className="h-4 w-4 text-muted-foreground" />}
                                                     <strong>Method:</strong> 
-                                                    <span className="capitalize">{order.collectionMode}</span>
+                                                    <span className="capitalize">{order.collectionMode.toLowerCase().replace('_', ' ')}</span>
                                                 </div>
                                                 {order.collectionMode === 'HOME DELIVERY' && (
                                                     <p className="text-muted-foreground col-span-full bg-secondary/30 p-2 rounded-md">

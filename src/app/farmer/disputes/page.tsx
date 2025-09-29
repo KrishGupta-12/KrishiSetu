@@ -47,7 +47,7 @@ export default function FarmerDisputesPage() {
 
   useEffect(() => {
     if (!user) return;
-    const disputesQuery = query(collection(db, 'disputes'), where('farmerId', '==', user.id));
+    const disputesQuery = query(collection(db, 'disputes'), where('farmerId', '==', user.digitalId));
     const unsubscribe = onSnapshot(disputesQuery, snapshot => {
       const disputesData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Dispute));
       setDisputes(disputesData.sort((a,b) => b.createdAt.toMillis() - a.createdAt.toMillis()));
@@ -60,16 +60,29 @@ export default function FarmerDisputesPage() {
     if (!reply.trim() || !activeDispute || !user) return;
 
     const disputeRef = doc(db, 'disputes', activeDispute.id);
-    const newReply: DisputeMessage = {
+    const newReply: Omit<DisputeMessage, 'timestamp'> = {
       senderId: user.id,
       senderName: user.name,
       message: reply,
-      timestamp: Timestamp.now(),
     };
 
     await updateDoc(disputeRef, {
-      conversation: arrayUnion(newReply)
+      conversation: arrayUnion({
+        ...newReply,
+        timestamp: Timestamp.now()
+      })
     });
+
+    // Manually update local state to show message instantly
+    const updatedActiveDispute = {
+        ...activeDispute,
+        conversation: [...activeDispute.conversation, { ...newReply, timestamp: Timestamp.now() }]
+    };
+    setActiveDispute(updatedActiveDispute);
+    const updatedDisputes = disputes.map(d => d.id === activeDispute.id ? updatedActiveDispute : d);
+    setDisputes(updatedDisputes);
+
+
     setReply('');
     toast({ title: "Reply Sent" });
   };
@@ -117,7 +130,9 @@ export default function FarmerDisputesPage() {
                     {msg.senderId !== user?.id && <Avatar className="h-8 w-8"><AvatarFallback>{msg.senderName?.[0]}</AvatarFallback></Avatar>}
                     <div className={`max-w-xs p-3 rounded-lg ${msg.senderId === user?.id ? 'bg-primary text-primary-foreground' : 'bg-background'}`}>
                       <p className="text-sm">{msg.message}</p>
-                      <p className="text-xs text-muted-foreground/80 mt-1 text-right">{formatDistanceToNow(msg.timestamp.toDate(), {addSuffix: true})}</p>
+                       <p className="text-xs text-muted-foreground/80 mt-1 text-right">
+                        {msg.timestamp instanceof Timestamp ? formatDistanceToNow(msg.timestamp.toDate(), {addSuffix: true}) : 'sending...'}
+                      </p>
                     </div>
                   </div>
                 ))}

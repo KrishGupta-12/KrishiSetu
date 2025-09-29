@@ -19,7 +19,7 @@ export interface Order {
   id: string;
   buyerId: string; // buyer's auth uid
   buyerName: string;
-  farmerId: string; // farmer's auth uid
+  farmerId: string; // farmer's digital id
   crops: OrderCrop[];
   subtotal: number;
   deliveryCharges: number;
@@ -58,7 +58,7 @@ export const OrderProvider = ({ children }: { children: ReactNode }) => {
     } else if (user.role === 'buyer') {
         q = query(collection(db, 'orders'), where('buyerId', '==', user.id), orderBy('createdAt', 'desc'));
     } else { // farmer
-        q = query(collection(db, 'orders'), where('farmerId', '==', user.id), orderBy('createdAt', 'desc'));
+        q = query(collection(db, 'orders'), where('farmerId', '==', user.digitalId), orderBy('createdAt', 'desc'));
     }
 
     const unsubscribe = onSnapshot(q, (snapshot) => {

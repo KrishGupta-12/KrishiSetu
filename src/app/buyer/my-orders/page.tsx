@@ -39,7 +39,7 @@ import { useAuth, User } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
 import { Textarea } from '@/components/ui/textarea';
 import { db } from '@/lib/firebase';
-import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
+import { addDoc, collection, serverTimestamp, Timestamp } from 'firebase/firestore';
 
 
 const reviewSchema = z.object({
@@ -98,6 +98,7 @@ export default function MyOrdersPage() {
          reason: values.reason,
          conversation: [{
              senderId: user.id,
+             senderName: user.name,
              message: values.reason,
              timestamp: serverTimestamp(),
          }],
@@ -148,7 +149,7 @@ export default function MyOrdersPage() {
                 {orders.length > 0 ? orders.map((order) => (
                   <TableRow key={order.id}>
                     <TableCell className="font-medium">{order.id.substring(0, 8)}</TableCell>
-                    <TableCell>{order.createdAt.toDate().toLocaleDateString()}</TableCell>
+                    <TableCell>{order.createdAt instanceof Timestamp ? order.createdAt.toDate().toLocaleDateString() : 'Processing...'}</TableCell>
                     <TableCell>{order.farmerId}</TableCell>
                     <TableCell>Rs. {order.totalPayable.toFixed(2)}</TableCell>
                     <TableCell>

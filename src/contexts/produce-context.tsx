@@ -8,7 +8,7 @@ import { User } from './auth-context';
 
 export interface Produce {
   id: string;
-  farmerId: string; // farmer's auth uid
+  farmerId: string; // farmer's digital id
   cropName: string;
   quantity: number;
   unitPrice: number;
@@ -45,7 +45,7 @@ export const ProduceProvider = ({ children }: { children: ReactNode }) => {
     if (!user) throw new Error("User must be logged in to add produce.");
     await addDoc(collection(db, 'produce'), {
       ...produce,
-      farmerId: user.id, // Use auth UID
+      farmerId: user.digitalId, // Use digitalId
       farmerName: user.name,
       listedAt: serverTimestamp(),
     });

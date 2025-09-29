@@ -88,7 +88,7 @@ export default function AdminVerificationsPage() {
     return () => unsubscribe();
   }, []);
 
-  const initializeTrustScore = async (farmerId: string) => {
+  const initializeTrustScore = async (farmerId: string, authUid: string) => {
     const trustScoreRef = doc(db, 'trustScores', farmerId);
     await setDoc(trustScoreRef, {
       farmerId: farmerId,
@@ -114,7 +114,7 @@ export default function AdminVerificationsPage() {
         let userStatus: UserStatus;
         if (newStatus === 'approved') {
             userStatus = 'Verified';
-            await initializeTrustScore(selectedVerification.userId);
+            await initializeTrustScore(selectedVerification.farmerId, selectedVerification.userId);
         }
         else if (newStatus === 'rejected') userStatus = 'Rejected';
         else if (newStatus === 'onHold') userStatus = 'On Hold';

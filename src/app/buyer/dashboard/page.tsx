@@ -66,7 +66,7 @@ import { useOrders } from '@/hooks/use-inquiries';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { getMarketData } from '@/ai/flows/mandi-price-flow';
 import { db } from '@/lib/firebase';
-import { collection, onSnapshot } from 'firebase/firestore';
+import { collection, onSnapshot, doc, getDoc } from 'firebase/firestore';
 
 
 const cartItemSchema = z.object({
@@ -113,17 +113,22 @@ export default function BuyerDashboard() {
   const [trustScores, setTrustScores] = useState<Record<string, number>>({});
 
   useEffect(() => {
-    const trustScoresUnsubscribe = onSnapshot(collection(db, 'trustScores'), (snapshot) => {
-        const scoresData: Record<string, number> = {};
-        snapshot.docs.forEach(doc => {
-            // The farmer's user ID is the document ID in trustScores
-            scoresData[doc.id] = (doc.data() as TrustScore).trustScore;
-        });
-        setTrustScores(scoresData);
-    });
-
-    return () => trustScoresUnsubscribe();
-  }, []);
+    const fetchTrustScores = async () => {
+        if (produceListings.length > 0) {
+            const farmerIds = [...new Set(produceListings.map(p => p.farmerId))];
+            const scores: Record<string, number> = {};
+            for (const farmerId of farmerIds) {
+                const trustScoreRef = doc(db, 'trustScores', farmerId);
+                const docSnap = await getDoc(trustScoreRef);
+                 if (docSnap.exists()) {
+                    scores[farmerId] = (docSnap.data() as TrustScore).trustScore;
+                }
+            }
+            setTrustScores(scores);
+        }
+    };
+    fetchTrustScores();
+  }, [produceListings]);
 
 
   useEffect(() => {

@@ -77,6 +77,7 @@ export default function AdminUsersPage() {
         const trustScoresUnsubscribe = onSnapshot(collection(db, 'trustScores'), (snapshot) => {
             const scoresData: Record<string, number> = {};
             snapshot.docs.forEach(doc => {
+                // The document ID in trustScores is the farmer's digitalId
                 scoresData[doc.id] = (doc.data() as TrustScore).trustScore;
             });
             setTrustScores(scoresData);
@@ -185,9 +186,9 @@ export default function AdminUsersPage() {
                   <Badge variant={user.role === 'admin' ? 'destructive' : 'secondary'} className="capitalize">{user.role}</Badge>
                 </TableCell>
                 <TableCell>
-                  {user.role === 'farmer' && trustScores[user.id] !== undefined ? (
+                  {user.role === 'farmer' && trustScores[user.digitalId] !== undefined ? (
                      <div className="flex items-center gap-1">
-                        {trustScores[user.id]}
+                        {trustScores[user.digitalId]}
                         <Star className="h-4 w-4 text-yellow-400 fill-yellow-400" />
                      </div>
                   ): 'N/A'}

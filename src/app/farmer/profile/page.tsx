@@ -53,7 +53,7 @@ export default function ProfilePage() {
   useEffect(() => {
     if (!user || user.role !== 'farmer') return;
 
-    const trustScoreRef = doc(db, 'trustScores', user.id);
+    const trustScoreRef = doc(db, 'trustScores', user.digitalId);
     const unsubscribe = onSnapshot(trustScoreRef, (doc) => {
         if (doc.exists()) {
             setTrustScore(doc.data() as TrustScore);
