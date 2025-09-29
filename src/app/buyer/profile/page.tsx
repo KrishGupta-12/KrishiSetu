@@ -55,7 +55,7 @@ export default function BuyerProfilePage() {
     defaultValues: {
       name: user?.name || '',
       buyerType: user?.buyerType || 'individual',
-      primaryAddress: user?.primaryAddress,
+      primaryAddress: user?.primaryAddress || { recipientName: '', contactPhone: '', address: '' },
       additionalAddresses: user?.additionalAddresses || [],
     },
   });
