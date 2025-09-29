@@ -59,7 +59,7 @@ export default function TrustScoresPage() {
 
   const handleScoreChange = (farmerId: string, field: keyof ScoreUpdate, value: string) => {
     const numValue = parseInt(value, 10);
-    if (!isNaN(numValue)) {
+    if (!isNaN(numValue) && numValue >= 0) {
       setScoresToUpdate(prev => ({
         ...prev,
         [farmerId]: {
@@ -160,14 +160,14 @@ export default function TrustScoresPage() {
             {farmers.map(farmer => (
               <TableRow key={farmer.id}>
                 <TableCell className="font-medium">{farmer.name}<br/><span className="text-xs text-muted-foreground">{farmer.digitalId}</span></TableCell>
-                <TableCell>{farmer.trustScoreData?.profileVerified ? '20' : '0'}</TableCell>
-                <TableCell>{farmer.trustScoreData?.buyerRatingsAvg ? ((farmer.trustScoreData.buyerRatingsAvg / 5) * 20).toFixed(1) : '0'}</TableCell>
+                <TableCell className="font-semibold text-muted-foreground">{farmer.trustScoreData?.profileVerified ? '20' : '0'}</TableCell>
+                <TableCell className="font-semibold text-muted-foreground">{farmer.trustScoreData?.buyerRatingsAvg ? ((farmer.trustScoreData.buyerRatingsAvg / 5) * 20).toFixed(1) : '0'}</TableCell>
                 <TableCell>
                   <Input
                     type="number"
                     min="0" max="30" className="w-24"
                     placeholder={(farmer.trustScoreData?.transactionReliability ?? 30).toString()}
-                    value={scoresToUpdate[farmer.digitalId]?.transactionReliability ?? farmer.trustScoreData?.transactionReliability ?? ''}
+                    defaultValue={farmer.trustScoreData?.transactionReliability}
                     onChange={(e) => handleScoreChange(farmer.digitalId, 'transactionReliability', e.target.value)}
                   />
                 </TableCell>
@@ -176,7 +176,7 @@ export default function TrustScoresPage() {
                     type="number"
                     min="0" max="10" className="w-24"
                     placeholder={(farmer.trustScoreData?.cropHistoryScore ?? 0).toString()}
-                    value={scoresToUpdate[farmer.digitalId]?.cropHistoryScore ?? farmer.trustScoreData?.cropHistoryScore ?? ''}
+                    defaultValue={farmer.trustScoreData?.cropHistoryScore}
                     onChange={(e) => handleScoreChange(farmer.digitalId, 'cropHistoryScore', e.target.value)}
                   />
                 </TableCell>
@@ -185,7 +185,7 @@ export default function TrustScoresPage() {
                     type="number"
                     min="0" max="20" className="w-24"
                     placeholder={(farmer.trustScoreData?.timelinessScore ?? 20).toString()}
-                    value={scoresToUpdate[farmer.digitalId]?.timelinessScore ?? farmer.trustScoreData?.timelinessScore ?? ''}
+                    defaultValue={farmer.trustScoreData?.timelinessScore}
                     onChange={(e) => handleScoreChange(farmer.digitalId, 'timelinessScore', e.target.value)}
                   />
                 </TableCell>
@@ -207,5 +207,3 @@ export default function TrustScoresPage() {
     </Card>
   );
 }
-
-    
