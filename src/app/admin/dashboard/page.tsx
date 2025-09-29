@@ -8,6 +8,7 @@ import {
   BarChart,
   UserCheck,
 } from 'lucide-react';
+import { useState, useEffect } from 'react';
 
 import {
   Card,
@@ -32,6 +33,8 @@ import {
   type ChartConfig,
 } from "@/components/ui/chart"
 import { Bar as BarRechart, BarChart as RechartsBarChart, CartesianGrid, XAxis, YAxis } from "recharts"
+import { db } from '@/lib/firebase';
+import { collection, onSnapshot, query, where } from 'firebase/firestore';
 
 
 const chartData = [
@@ -55,6 +58,25 @@ const chartConfig = {
 } satisfies ChartConfig
 
 export default function AdminDashboard() {
+    const [totalUsers, setTotalUsers] = useState(0);
+    const [pendingVerifications, setPendingVerifications] = useState(0);
+
+    useEffect(() => {
+        const usersUnsubscribe = onSnapshot(collection(db, 'users'), (snapshot) => {
+            setTotalUsers(snapshot.size);
+        });
+
+        const verificationsQuery = query(collection(db, 'verifications'), where('status', '==', 'Pending'));
+        const verificationsUnsubscribe = onSnapshot(verificationsQuery, (snapshot) => {
+            setPendingVerifications(snapshot.size);
+        });
+
+        return () => {
+            usersUnsubscribe();
+            verificationsUnsubscribe();
+        };
+    }, []);
+
   return (
     <div className="flex flex-col gap-6">
       <div className="grid gap-4 md:grid-cols-2 md:gap-8 lg:grid-cols-4">
@@ -64,8 +86,8 @@ export default function AdminDashboard() {
             <Users className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">1,254</div>
-            <p className="text-xs text-muted-foreground">+20.1% from last month</p>
+            <div className="text-2xl font-bold">{totalUsers}</div>
+            <p className="text-xs text-muted-foreground">+2 from last month (mock)</p>
           </CardContent>
         </Card>
         <Card>
@@ -77,7 +99,7 @@ export default function AdminDashboard() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">+2350</div>
-            <p className="text-xs text-muted-foreground">+180.1% from last month</p>
+            <p className="text-xs text-muted-foreground">+180.1% from last month (mock)</p>
           </CardContent>
         </Card>
          <Card
@@ -89,7 +111,7 @@ export default function AdminDashboard() {
               <UserCheck className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold text-destructive">5</div>
+              <div className="text-2xl font-bold text-destructive">{pendingVerifications}</div>
               <p className="text-xs text-muted-foreground">New farmer profiles to review</p>
             </CardContent>
           </Link>
@@ -101,7 +123,7 @@ export default function AdminDashboard() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">+12,234</div>
-            <p className="text-xs text-muted-foreground">+19% from last month</p>
+            <p className="text-xs text-muted-foreground">+19% from last month (mock)</p>
           </CardContent>
         </Card>
       </div>
@@ -110,7 +132,7 @@ export default function AdminDashboard() {
         <Card className="lg:col-span-4">
           <CardHeader>
             <CardTitle>Platform Growth</CardTitle>
-            <CardDescription>User and produce listing trends.</CardDescription>
+            <CardDescription>User and produce listing trends (mock data).</CardDescription>
           </CardHeader>
           <CardContent className="pl-2">
             <ChartContainer config={chartConfig} className="h-[300px] w-full">

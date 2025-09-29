@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import {
   Card,
   CardContent,
@@ -43,17 +43,11 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
-import type { UserRole, UserStatus } from '@/hooks/use-auth';
+import type { UserRole, UserStatus, User } from '@/hooks/use-auth';
 import { Input } from '@/components/ui/input';
+import { db } from '@/lib/firebase';
+import { collection, onSnapshot, doc, updateDoc } from 'firebase/firestore';
 
-
-const initialUsers = [
-  { id: 'farmer-1', name: 'Ramesh Kumar', email: 'farmer@krishisetu.com', role: 'farmer' as UserRole, status: 'Verified' as UserStatus, trustScore: 88 },
-  { id: 'buyer-1', name: 'Priya Sharma', email: 'buyer@krishisetu.com', role: 'buyer' as UserRole, status: 'Active' as UserStatus, trustScore: null },
-  { id: 'admin-1', name: 'Admin User', email: 'admin@krishisetu.com', role: 'admin' as UserRole, status: 'Active' as UserStatus, trustScore: null },
-  { id: 'farmer-2', name: 'Sita Devi', email: 'farmer2@example.com', role: 'farmer' as UserRole, status: 'Pending' as UserStatus, trustScore: 25 },
-  { id: 'farmer-3', name: 'Gopal Verma', email: 'farmer3@example.com', role: 'farmer' as UserRole, status: 'Rejected' as UserStatus, trustScore: 0 },
-];
 
 type UserFilter = {
     role: 'all' | UserRole;
@@ -62,34 +56,45 @@ type UserFilter = {
 }
 
 export default function AdminUsersPage() {
-    const [users, setUsers] = useState(initialUsers);
-    const [editingUser, setEditingUser] = useState<typeof initialUsers[0] | null>(null);
+    const [users, setUsers] = useState<User[]>([]);
+    const [editingUser, setEditingUser] = useState<User | null>(null);
     const [selectedRole, setSelectedRole] = useState<UserRole | undefined>();
     const { toast } = useToast();
     const [filters, setFilters] = useState<UserFilter>({ role: 'all', status: 'all', search: '' });
 
-    const handleEditUser = (user: typeof initialUsers[0]) => {
+     useEffect(() => {
+        const unsubscribe = onSnapshot(collection(db, 'users'), (snapshot) => {
+            const usersData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as User));
+            setUsers(usersData);
+        });
+        return () => unsubscribe();
+    }, []);
+
+    const handleEditUser = (user: User) => {
         setEditingUser(user);
         setSelectedRole(user.role);
     };
 
-    const handleSaveChanges = () => {
+    const handleSaveChanges = async () => {
         if (!editingUser || !selectedRole) return;
 
-        setUsers(prev => prev.map(u => u.id === editingUser.id ? { ...u, role: selectedRole } : u));
+        const userDocRef = doc(db, 'users', editingUser.id);
+        await updateDoc(userDocRef, { role: selectedRole });
+
         toast({ title: "User Updated", description: `Role for ${editingUser.name} has been changed to ${selectedRole}.` });
         setEditingUser(null);
         setSelectedRole(undefined);
     };
 
-    const handleDeactivate = (userId: string, userName: string) => {
-         setUsers(prev => prev.map(u => u.id === userId ? { ...u, status: 'Inactive' as UserStatus } : u));
+    const handleDeactivate = async (userId: string, userName: string) => {
+         const userDocRef = doc(db, 'users', userId);
+         await updateDoc(userDocRef, { status: 'Inactive' });
          toast({ variant: 'destructive', title: "User Deactivated", description: `${userName} has been deactivated.` });
     };
 
     const filteredUsers = useMemo(() => {
         return users.filter(user => {
-            const searchMatch = user.name.toLowerCase().includes(filters.search.toLowerCase()) || user.email.toLowerCase().includes(filters.search.toLowerCase());
+            const searchMatch = user.name?.toLowerCase().includes(filters.search.toLowerCase()) || user.email.toLowerCase().includes(filters.search.toLowerCase());
             const roleMatch = filters.role === 'all' || user.role === filters.role;
             const statusMatch = filters.status === 'all' || user.status === filters.status;
             return searchMatch && roleMatch && statusMatch;
@@ -135,6 +140,7 @@ export default function AdminUsersPage() {
                     <SelectItem value="Pending">Pending</SelectItem>
                     <SelectItem value="Rejected">Rejected</SelectItem>
                     <SelectItem value="Inactive">Inactive</SelectItem>
+                    <SelectItem value="On Hold">On Hold</SelectItem>
                 </SelectContent>
             </Select>
         </div>
@@ -161,7 +167,7 @@ export default function AdminUsersPage() {
                   <Badge variant={user.role === 'admin' ? 'destructive' : 'secondary'} className="capitalize">{user.role}</Badge>
                 </TableCell>
                 <TableCell>
-                  {user.trustScore !== null ? (
+                  {user.trustScore !== null && user.trustScore !== undefined ? (
                      <div className="flex items-center gap-1">
                         {user.trustScore}
                         <Star className="h-4 w-4 text-yellow-400 fill-yellow-400" />
@@ -170,11 +176,12 @@ export default function AdminUsersPage() {
                 </TableCell>
                 <TableCell>
                     <Badge variant={
-                      user.status === 'Verified' ? 'outline'
-                      : user.status === 'Active' ? 'default'
+                      user.status === 'Verified' || user.status === 'Active' ? 'outline'
                       : user.status === 'Pending' ? 'secondary'
                       : 'destructive'
-                    }>{user.status}</Badge>
+                    } className={user.status === 'Verified' || user.status === 'Active' ? 'border-green-600 text-green-700' : ''}>
+                      {user.status}
+                    </Badge>
                 </TableCell>
                 <TableCell>
                   <DropdownMenu>
@@ -187,7 +194,7 @@ export default function AdminUsersPage() {
                     <DropdownMenuContent align="end">
                       <DropdownMenuLabel>Actions</DropdownMenuLabel>
                       <DropdownMenuItem onSelect={() => handleEditUser(user)}>Edit Role</DropdownMenuItem>
-                      <DropdownMenuItem className="text-destructive" onSelect={() => handleDeactivate(user.id, user.name)}>Deactivate</DropdownMenuItem>
+                      <DropdownMenuItem className="text-destructive" onSelect={() => handleDeactivate(user.id, user.name || user.email)}>Deactivate</DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
                 </TableCell>

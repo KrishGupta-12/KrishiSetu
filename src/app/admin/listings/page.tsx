@@ -1,6 +1,6 @@
 'use client';
 import Image from 'next/image';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
   Card,
   CardContent,
@@ -35,19 +35,28 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
-import { useProduce } from '@/hooks/use-produce';
+import { Produce } from '@/hooks/use-produce';
 import { MoreHorizontal, Trash2, Leaf } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import type { Produce } from '@/hooks/use-produce';
+import { db } from '@/lib/firebase';
+import { collection, onSnapshot, doc, deleteDoc } from 'firebase/firestore';
 
 export default function AdminListingsPage() {
-  const { produceListings, deleteProduce } = useProduce();
+  const [produceListings, setProduceListings] = useState<Produce[]>([]);
   const { toast } = useToast();
   const [isRemoveDialogOpen, setIsRemoveDialogOpen] = useState(false);
   const [selectedListing, setSelectedListing] = useState<Produce | null>(null);
   const [removalReason, setRemovalReason] = useState('');
+
+  useEffect(() => {
+    const unsubscribe = onSnapshot(collection(db, 'produce'), (snapshot) => {
+        const listingsData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Produce));
+        setProduceListings(listingsData);
+    });
+    return () => unsubscribe();
+  }, []);
 
   const handleOpenRemoveDialog = (listing: Produce) => {
     setSelectedListing(listing);
@@ -55,7 +64,7 @@ export default function AdminListingsPage() {
     setRemovalReason('');
   };
 
-  const handleRemoveListing = () => {
+  const handleRemoveListing = async () => {
     if (!selectedListing || !removalReason) {
         toast({
             variant: 'destructive',
@@ -64,8 +73,9 @@ export default function AdminListingsPage() {
         });
         return;
     }
-    console.log(`Removing listing ${selectedListing.id} by ${selectedListing.farmerName} for reason: ${removalReason}`);
-    deleteProduce(selectedListing.id);
+    
+    await deleteDoc(doc(db, 'produce', selectedListing.id));
+
     toast({
       title: 'Listing Removed',
       description: `The produce listing for "${selectedListing.cropName}" has been removed.`,
