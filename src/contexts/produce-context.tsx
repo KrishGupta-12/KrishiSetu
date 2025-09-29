@@ -2,7 +2,7 @@
 'use client';
 
 import React, { createContext, useState, useContext, ReactNode, useEffect } from 'react';
-import { collection, addDoc, updateDoc, deleteDoc, onSnapshot, doc, query, serverTimestamp, Timestamp } from 'firebase/firestore';
+import { collection, addDoc, updateDoc, deleteDoc, onSnapshot, doc, query, serverTimestamp, Timestamp, getDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { User } from './auth-context';
 
@@ -18,12 +18,13 @@ export interface Produce {
   listedAt: Timestamp;
   expiryDate?: string;
   farmerName: string;
+  farmerTrustScore?: number;
 }
 
 interface ProduceContextType {
   produceListings: Produce[];
-  addProduce: (produce: Omit<Produce, 'id' | 'listedAt' | 'farmerId' | 'farmerName'>, user: User) => Promise<void>;
-  updateProduce: (id: string, updates: Partial<Omit<Produce, 'id' | 'listedAt'>>) => Promise<void>;
+  addProduce: (produce: Omit<Produce, 'id' | 'listedAt' | 'farmerId' | 'farmerName' | 'farmerTrustScore'>, user: User) => Promise<void>;
+  updateProduce: (id: string, updates: Partial<Omit<Produce, 'id' | 'listedAt' | 'farmerId' | 'farmerName' | 'farmerTrustScore'>>) => Promise<void>;
   deleteProduce: (id: string) => Promise<void>;
 }
 
@@ -41,17 +42,30 @@ export const ProduceProvider = ({ children }: { children: ReactNode }) => {
     return () => unsubscribe();
   }, []);
 
-  const addProduce = async (produce: Omit<Produce, 'id' | 'listedAt' | 'farmerId' | 'farmerName'>, user: User) => {
+  const addProduce = async (produce: Omit<Produce, 'id' | 'listedAt' | 'farmerId' | 'farmerName' | 'farmerTrustScore'>, user: User) => {
     if (!user) throw new Error("User must be logged in to add produce.");
+
+    const trustScoreRef = doc(db, 'trustScores', user.digitalId);
+    let trustScore = 0;
+    try {
+        const trustScoreSnap = await getDoc(trustScoreRef);
+        if (trustScoreSnap.exists()) {
+            trustScore = trustScoreSnap.data().trustScore || 0;
+        }
+    } catch (e) {
+        console.error("Could not fetch trust score for new produce listing:", e);
+    }
+
     await addDoc(collection(db, 'produce'), {
       ...produce,
-      farmerId: user.digitalId, // Use digitalId
+      farmerId: user.digitalId,
       farmerName: user.name,
+      farmerTrustScore: trustScore,
       listedAt: serverTimestamp(),
     });
   };
   
-  const updateProduce = async (id: string, updates: Partial<Omit<Produce, 'id' | 'listedAt'>>) => {
+  const updateProduce = async (id: string, updates: Partial<Omit<Produce, 'id' | 'listedAt' | 'farmerId' | 'farmerName' | 'farmerTrustScore'>>) => {
     const produceDocRef = doc(db, 'produce', id);
     await updateDoc(produceDocRef, updates);
   }

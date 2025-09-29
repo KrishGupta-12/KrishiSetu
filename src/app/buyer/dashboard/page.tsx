@@ -61,8 +61,6 @@ import { useToast } from '@/hooks/use-toast';
 import { useOrders } from '@/hooks/use-inquiries';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { getMarketData } from '@/ai/flows/mandi-price-flow';
-import { db } from '@/lib/firebase';
-import { collection, onSnapshot, doc, getDoc } from 'firebase/firestore';
 
 
 const cartItemSchema = z.object({
@@ -89,10 +87,6 @@ const orderSchema = z.object({
     path: ["deliveryAddress"],
 });
 
-interface TrustScore {
-    trustScore: number;
-}
-
 interface CartItem {
     produceId: string;
     cropName: string;
@@ -118,27 +112,7 @@ export default function BuyerDashboard() {
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [marketData, setMarketData] = useState<any>({});
   const [loadingMarketData, setLoadingMarketData] = useState(true);
-  const [trustScores, setTrustScores] = useState<Record<string, number>>({});
   const [itemQuantities, setItemQuantities] = useState<Record<string, number>>({});
-
-
-  useEffect(() => {
-    const fetchTrustScores = async () => {
-        if (produceListings.length > 0) {
-            const farmerIds = [...new Set(produceListings.map(p => p.farmerId))];
-            const scores: Record<string, number> = {};
-            for (const farmerId of farmerIds) {
-                const trustScoreRef = doc(db, 'trustScores', farmerId);
-                const docSnap = await getDoc(trustScoreRef);
-                 if (docSnap.exists()) {
-                    scores[farmerId] = (docSnap.data() as TrustScore).trustScore;
-                }
-            }
-            setTrustScores(scores);
-        }
-    };
-    fetchTrustScores();
-  }, [produceListings]);
 
 
   useEffect(() => {
@@ -508,7 +482,7 @@ export default function BuyerDashboard() {
         {filteredAndSortedProduce.map((produce) => {
           const marketPriceDiff = getPriceDifference(produce.unitPrice, produce.cropName);
           const forecast = marketData.prices?.find((p:any) => p.commodity === produce.cropName)?.forecast || 'stable';
-          const score = trustScores[produce.farmerId];
+          const score = produce.farmerTrustScore;
           const quantity = itemQuantities[produce.id] || 1;
 
           return (
@@ -583,5 +557,3 @@ export default function BuyerDashboard() {
     </div>
   );
 }
-
-    
