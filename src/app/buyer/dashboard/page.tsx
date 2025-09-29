@@ -125,17 +125,12 @@ export default function BuyerDashboard() {
             setMarketData(data);
         } catch (error) {
             console.error("Failed to fetch market data:", error);
-            toast({
-                variant: 'destructive',
-                title: 'Could not load market prices',
-                description: 'Live market data is currently unavailable.'
-            });
+            // Silently fail, do not show toast during render.
         } finally {
             setLoadingMarketData(false);
         }
     }
     fetchMarketData();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   
   const savedAddresses = useMemo(() => {
@@ -560,3 +555,4 @@ export default function BuyerDashboard() {
     </div>
   );
 }
+

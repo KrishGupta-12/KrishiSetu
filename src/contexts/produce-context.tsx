@@ -13,7 +13,7 @@ export interface Produce {
   cropName: string;
   quantity: number; // Represents the number of units
   unitSize: number; // e.g., 5 (for 5kg)
-  unitDescription: string; // e.g., "kg"
+  unitDescription: string; // e.g., "5 kg Bag"
   unitPrice: number; // Price per unit
   status: 'available' | 'sold' | 'reserved';
   photoURL: string;

@@ -2,7 +2,7 @@
 'use client';
 
 import React, { createContext, useState, useContext, ReactNode, useEffect } from 'react';
-import { collection, addDoc, updateDoc, onSnapshot, doc, query, where, orderBy, serverTimestamp, Timestamp, getDocs, getDoc } from 'firebase/firestore';
+import { collection, addDoc, updateDoc, onSnapshot, doc, query, where, orderBy, serverTimestamp, Timestamp, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useAuth, User } from '@/hooks/use-auth';
 import { updateDoc as updateProduceDoc } from 'firebase/firestore';
@@ -21,7 +21,7 @@ export interface Order {
   buyerId: string; // buyer's auth uid
   buyerName: string;
   farmerId: string; // farmer's digital id
-  farmerAuthUid?: string; // farmer's auth uid
+  farmerAuthUid: string; // farmer's auth uid
   farmerName: string; // farmer's name
   crops: OrderCrop[];
   subtotal: number;
@@ -78,9 +78,11 @@ export const OrderProvider = ({ children }: { children: ReactNode }) => {
      const farmerUserQuery = query(collection(db, 'users'), where('digitalId', '==', orderData.farmerId));
      const farmerUserSnap = await getDocs(farmerUserQuery);
 
-     let farmerAuthUid: string | undefined;
+     let farmerAuthUid: string = '';
      if (!farmerUserSnap.empty) {
          farmerAuthUid = farmerUserSnap.docs[0].id;
+     } else {
+        throw new Error(`Could not find farmer with digital ID ${orderData.farmerId}`);
      }
 
     await addDoc(collection(db, 'orders'), {
