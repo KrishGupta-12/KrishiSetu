@@ -2,7 +2,7 @@
 'use client';
 
 import React, { createContext, useState, useContext, ReactNode, useEffect } from 'react';
-import { collection, addDoc, updateDoc, deleteDoc, onSnapshot, doc, query, serverTimestamp, Timestamp, getDoc } from 'firebase/firestore';
+import { collection, addDoc, updateDoc, deleteDoc, onSnapshot, doc, query, serverTimestamp, Timestamp, getDoc, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { User } from './auth-context';
 
@@ -38,9 +38,23 @@ export const ProduceProvider = ({ children }: { children: ReactNode }) => {
 
   useEffect(() => {
     const q = query(collection(db, 'produce'));
-    const unsubscribe = onSnapshot(q, (snapshot) => {
+    const unsubscribe = onSnapshot(q, async (snapshot) => {
       const listingsData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Produce));
-      setProduceListings(listingsData);
+      
+      // Fetch all trust scores in one go
+      const trustScoresCollection = await getDocs(collection(db, 'trustScores'));
+      const trustScoresMap = new Map<string, number>();
+      trustScoresCollection.forEach(doc => {
+          trustScoresMap.set(doc.id, doc.data().trustScore);
+      });
+      
+      // Map scores to listings
+      const listingsWithScores = listingsData.map(listing => ({
+          ...listing,
+          farmerTrustScore: trustScoresMap.get(listing.farmerId) || undefined
+      }));
+
+      setProduceListings(listingsWithScores);
     });
     return () => unsubscribe();
   }, []);
@@ -85,3 +99,4 @@ export const ProduceProvider = ({ children }: { children: ReactNode }) => {
     </ProduceContext.Provider>
   );
 };
+
