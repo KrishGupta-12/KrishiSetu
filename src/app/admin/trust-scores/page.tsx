@@ -25,7 +25,7 @@ interface FarmerWithScore extends User {
   trustScoreData?: TrustScore;
 }
 
-type ScoreUpdate = Partial<Pick<TrustScore, 'transactionReliability' | 'cropHistoryScore' | 'timelinessScore'>>;
+type ScoreUpdate = Partial<Pick<TrustScore, 'transactionReliability' | 'cropHistoryScore' | 'timelinessScore' | 'buyerRatingsAvg'>>;
 
 export default function TrustScoresPage() {
   const [farmers, setFarmers] = useState<FarmerWithScore[]>([]);
@@ -58,7 +58,7 @@ export default function TrustScoresPage() {
   }, []);
 
   const handleScoreChange = (farmerId: string, field: keyof ScoreUpdate, value: string) => {
-    const numValue = parseInt(value, 10);
+    const numValue = parseFloat(value);
     if (!isNaN(numValue) && numValue >= 0) {
       setScoresToUpdate(prev => ({
         ...prev,
@@ -139,13 +139,6 @@ export default function TrustScoresPage() {
       });
     }
   };
-  
-  const getRatingScoreDisplay = (scoreData?: TrustScore) => {
-      if (!scoreData || !scoreData.buyerRatingsAvg) {
-          return '20'; // Default score if no ratings
-      }
-      return ((scoreData.buyerRatingsAvg / 5) * 20).toFixed(1);
-  };
 
   const getProfileScoreDisplay = (farmer: FarmerWithScore) => {
       if (farmer.status === 'Verified' || farmer.trustScoreData?.profileVerified) {
@@ -166,7 +159,7 @@ export default function TrustScoresPage() {
             <TableRow>
               <TableHead>Farmer</TableHead>
               <TableHead>Profile (20)</TableHead>
-              <TableHead>Ratings (20)</TableHead>
+              <TableHead>Avg. Rating (0-5)</TableHead>
               <TableHead>Reliability (30)</TableHead>
               <TableHead>Crop History (10)</TableHead>
               <TableHead>Timeliness (20)</TableHead>
@@ -179,7 +172,16 @@ export default function TrustScoresPage() {
               <TableRow key={farmer.id}>
                 <TableCell className="font-medium">{farmer.name}<br/><span className="text-xs text-muted-foreground">{farmer.digitalId}</span></TableCell>
                 <TableCell className="font-semibold text-muted-foreground">{getProfileScoreDisplay(farmer)}</TableCell>
-                <TableCell className="font-semibold text-muted-foreground">{getRatingScoreDisplay(farmer.trustScoreData)}</TableCell>
+                <TableCell>
+                   <Input
+                    type="number"
+                    step="0.1"
+                    min="0" max="5" className="w-24"
+                    placeholder={(farmer.trustScoreData?.buyerRatingsAvg ?? 0).toString()}
+                    defaultValue={farmer.trustScoreData?.buyerRatingsAvg}
+                    onChange={(e) => handleScoreChange(farmer.digitalId, 'buyerRatingsAvg', e.target.value)}
+                  />
+                </TableCell>
                 <TableCell>
                   <Input
                     type="number"
