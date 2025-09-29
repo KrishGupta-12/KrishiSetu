@@ -146,7 +146,7 @@ export default function SignupPage() {
                           <RadioGroupItem value="individual" />
                         </FormControl>
                         <FormLabel className="font-normal">Individual Buyer</FormLabel>
-                      </Item>
+                      </FormItem>
                       <FormItem className="flex items-center space-x-2 space-y-0">
                         <FormControl>
                           <RadioGroupItem value="institutional" />
