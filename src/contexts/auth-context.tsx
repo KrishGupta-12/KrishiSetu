@@ -78,7 +78,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(null);
         setLoading(false);
         if (typeof window !== 'undefined') {
-          router.push('/login');
+          // On logout, redirect to the landing page instead of login
+          router.push('/');
         }
       }
     });

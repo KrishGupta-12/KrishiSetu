@@ -5,6 +5,7 @@ import React, { createContext, useState, useContext, ReactNode, useEffect } from
 import { collection, addDoc, updateDoc, deleteDoc, onSnapshot, doc, query, serverTimestamp, Timestamp, getDoc, getDocs, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { User } from './auth-context';
+import { useAuth } from '@/hooks/use-auth';
 
 export interface Produce {
   id: string;
@@ -35,8 +36,14 @@ export const ProduceContext = createContext<ProduceContextType | undefined>(unde
 
 export const ProduceProvider = ({ children }: { children: ReactNode }) => {
   const [produceListings, setProduceListings] = useState<Produce[]>([]);
+  const { user } = useAuth();
 
   useEffect(() => {
+    if (!user) {
+      setProduceListings([]);
+      return;
+    }
+
     const q = query(collection(db, 'produce'));
     const unsubscribe = onSnapshot(q, async (produceSnapshot) => {
         const listingsData = produceSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Produce));
@@ -48,8 +55,6 @@ export const ProduceProvider = ({ children }: { children: ReactNode }) => {
 
         const farmerIds = [...new Set(listingsData.map(listing => listing.farmerId))];
         
-        // Firestore 'in' queries are limited to 30 items. 
-        // If there are more than 30 unique farmers, we need to batch the queries.
         const trustScoresMap = new Map<string, number>();
         const farmerIdChunks: string[][] = [];
         for (let i = 0; i < farmerIds.length; i += 30) {
@@ -67,7 +72,6 @@ export const ProduceProvider = ({ children }: { children: ReactNode }) => {
             }
         } catch (error) {
             console.error("Error fetching trust scores:", error);
-            // Don't throw, allow the app to function without scores if they fail to load.
         }
 
         const listingsWithScores = listingsData.map(listing => ({
@@ -79,7 +83,7 @@ export const ProduceProvider = ({ children }: { children: ReactNode }) => {
     });
 
     return () => unsubscribe();
-}, []);
+}, [user]);
 
   const addProduce = async (produce: Omit<Produce, 'id' | 'listedAt' | 'farmerId' | 'farmerName' | 'farmerTrustScore' | 'farmerAuthUid'>, user: User) => {
     if (!user) throw new Error("User must be logged in to add produce.");
