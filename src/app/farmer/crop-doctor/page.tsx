@@ -20,7 +20,7 @@ interface AdvisoryHistoryItem {
   advisory: string;
   createdAt: any;
   photoURL: string;
-  farmerId: string;
+  userId: string;
 }
 
 export default function CropDoctorPage() {
@@ -38,7 +38,7 @@ export default function CropDoctorPage() {
 
     const q = query(
         collection(db, 'cropDoctorHistory'), 
-        where('farmerId', '==', user.digitalId),
+        where('userId', '==', user.id),
         orderBy('createdAt', 'desc')
     );
     
@@ -101,7 +101,7 @@ export default function CropDoctorPage() {
       const photoURL = await uploadFile(file, `crop-doctor/${user.id}/${Date.now()}_${file.name}`);
 
       await addDoc(collection(db, 'cropDoctorHistory'), {
-          farmerId: user.digitalId,
+          userId: user.id,
           advisory: newAdvisoryText,
           photoURL: photoURL,
           createdAt: serverTimestamp()
