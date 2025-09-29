@@ -18,21 +18,22 @@ import {
   FormMessage,
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Upload, Loader2 } from 'lucide-react';
 import { Label } from '@/components/ui/label';
 import { db, storage } from '@/lib/firebase';
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 
+const fileSchema = z.instanceof(File, { message: "Photo is required." });
+
 const verificationSchema = z.object({
   farmerName: z.string().min(2, 'Full name is required.'),
   aadhaarNumber: z.string().regex(/^\d{4}-\d{4}-\d{4}$/, 'Please enter a valid Aadhaar number in XXXX-XXXX-XXXX format.'),
   farmLocation: z.string().min(5, 'Please provide farm location.'),
   farmSize: z.string().min(1, 'Farm size is required.'),
-  farmerPhoto: z.any().refine(file => file, 'Your photo is required.'),
-  farmPhoto: z.any().refine(file => file, 'A photo of your farm is required.'),
-  farmerGovIdPhoto: z.any().refine(file => file, 'A photo of your Government ID is required.'),
+  farmerPhoto: fileSchema,
+  farmPhoto: fileSchema,
+  farmerGovIdPhoto: fileSchema,
 });
 
 type FormValues = z.infer<typeof verificationSchema>;
@@ -62,14 +63,15 @@ export function VerificationForm({ onSuccess }: { onSuccess?: () => void }) {
     },
   });
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>, fieldName: keyof typeof previews) => {
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>, fieldName: keyof FormValues) => {
     const file = e.target.files?.[0];
     if (!file) return;
+
+    form.setValue(fieldName, file);
 
     const reader = new FileReader();
     reader.onloadend = () => {
         setPreviews(prev => ({ ...prev, [fieldName]: reader.result as string }));
-        form.setValue(fieldName as any, file);
     };
     reader.readAsDataURL(file);
   };
@@ -129,18 +131,16 @@ export function VerificationForm({ onSuccess }: { onSuccess?: () => void }) {
   const FileUploadBox = ({
     title,
     description,
-    preview,
-    inputRef,
     fieldName,
-  }: {title: string, description: string, preview: string | null, inputRef: React.RefObject<HTMLInputElement>, fieldName: keyof typeof previews }) => (
+  }: {title: string, description: string, fieldName: keyof FormValues }) => (
     <div className="space-y-2">
         <Label>{title}</Label>
          <div
             className="relative aspect-video w-full border-2 border-dashed border-muted-foreground/50 rounded-lg flex items-center justify-center cursor-pointer hover:bg-accent/10 transition-colors p-2"
-            onClick={() => inputRef.current?.click()}
+            onClick={() => (document.getElementById(fieldName) as HTMLInputElement)?.click()}
         >
-        {preview ? (
-             <Image src={preview} alt={`${title} preview`} fill objectFit="contain" className="rounded-lg"/>
+        {previews[fieldName as keyof typeof previews] ? (
+             <Image src={previews[fieldName as keyof typeof previews]!} alt={`${title} preview`} fill objectFit="contain" className="rounded-lg"/>
         ) : (
             <div className="text-center text-muted-foreground">
                 <Upload className="mx-auto h-8 w-8" />
@@ -149,18 +149,19 @@ export function VerificationForm({ onSuccess }: { onSuccess?: () => void }) {
         )}
         </div>
         <Input
-            ref={inputRef}
+            id={fieldName}
+            name={fieldName}
             type="file"
             className="hidden"
             onChange={(e) => handleFileChange(e, fieldName)}
             accept="image/*"
         />
-        <FormMessage>{form.formState.errors[fieldName as keyof FormValues]?.message as string}</FormMessage>
+        <FormMessage>{form.formState.errors[fieldName]?.message as string}</FormMessage>
     </div>
   )
 
   return (
-    <div className="max-h-[80vh] overflow-y-auto p-1">
+    <div className="max-h-[80vh] overflow-y-auto p-1 pr-4">
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
             <h3 className="font-semibold">Step 1: Personal & Farm Details</h3>
@@ -201,22 +202,16 @@ export function VerificationForm({ onSuccess }: { onSuccess?: () => void }) {
                 <FileUploadBox 
                     title="Your Photo"
                     description="Click to upload a clear selfie"
-                    preview={previews.farmerPhoto}
-                    inputRef={farmerPhotoRef}
                     fieldName="farmerPhoto"
                 />
                 <FileUploadBox 
                     title="Farm Photo"
                     description="Upload a picture of your farm"
-                    preview={previews.farmPhoto}
-                    inputRef={farmPhotoRef}
                     fieldName="farmPhoto"
                 />
                 <FileUploadBox 
                     title="Government ID"
                     description="e.g., Aadhaar Card, Voter ID"
-                    preview={previews.farmerGovIdPhoto}
-                    inputRef={farmerGovIdPhotoRef}
                     fieldName="farmerGovIdPhoto"
                 />
             </div>
