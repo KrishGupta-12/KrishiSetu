@@ -1,5 +1,4 @@
-import { Leaf, ShoppingCart, Users, BarChart, CheckSquare, MessageSquare } from 'lucide-react';
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
+import { Leaf, ShoppingCart, Users, BarChart, MessageSquare } from 'lucide-react';
 import Image from 'next/image';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 
@@ -37,35 +36,36 @@ const featureDetails = [
 export default function FeaturesPage() {
   return (
     <div className="container mx-auto px-4 py-12">
-      <div className="text-center mb-12">
+      <div className="text-center mb-16">
         <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">Our Features</h1>
         <p className="mt-4 max-w-2xl mx-auto text-lg text-muted-foreground">
           Tools and technology to empower every step of your farming journey.
         </p>
       </div>
 
-      <div className="space-y-16">
+      <div className="space-y-20">
         {featureDetails.map((feature, index) => {
           const image = PlaceHolderImages.find(p => p.id === feature.imageId);
+          const isReversed = index % 2 === 1;
           return (
-            <div key={feature.id} id={feature.id} className={`grid md:grid-cols-2 gap-12 items-center ${index % 2 === 1 ? 'md:grid-flow-col-dense' : ''}`}>
-              <div className={index % 2 === 1 ? 'md:col-start-2' : ''}>
+            <div key={feature.id} id={feature.id} className="grid md:grid-cols-2 gap-12 items-center">
+              <div className={isReversed ? 'md:order-2' : ''}>
                 <div className="flex items-center gap-4 mb-4">
                   <div className="bg-primary/10 p-3 rounded-full">
                     <feature.icon className="h-8 w-8 text-primary" />
                   </div>
                   <h2 className="text-3xl font-bold">{feature.title}</h2>
                 </div>
-                <p className="text-muted-foreground text-lg">{feature.description}</p>
+                <p className="text-muted-foreground text-lg leading-relaxed">{feature.description}</p>
               </div>
-              <div className={`mt-10 md:mt-0 ${index % 2 === 1 ? 'md:col-start-1' : ''}`}>
+              <div className={`mt-10 md:mt-0 ${isReversed ? 'md:order-1' : ''}`}>
                 {image && 
                     <Image 
                         src={image.imageUrl} 
                         alt={feature.title} 
                         width={600} 
                         height={400}
-                        className="rounded-xl shadow-lg object-cover"
+                        className="rounded-xl shadow-lg object-cover aspect-[3/2]"
                         data-ai-hint={image.imageHint}
                     />
                 }

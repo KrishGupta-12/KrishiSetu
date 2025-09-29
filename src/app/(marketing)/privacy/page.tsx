@@ -1,9 +1,9 @@
 export default function PrivacyPolicyPage() {
   return (
     <div className="container mx-auto px-4 py-12 max-w-4xl">
-      <div className="prose lg:prose-xl">
+      <div className="prose lg:prose-xl dark:prose-invert">
         <h1>Privacy Policy</h1>
-        <p className="text-muted-foreground">Last updated: July 28, 2024</p>
+        <p className="lead">Last updated: July 28, 2024</p>
 
         <p>
           Welcome to KrishiSetu. We are committed to protecting your privacy. This Privacy Policy explains how we collect, use, disclose, and safeguard your information when you use our platform. Please read this privacy policy carefully. If you do not agree with the terms of this privacy policy, please do not access the site.
