@@ -21,6 +21,8 @@ export interface User {
   digitalId?: string;
   status?: UserStatus;
   reason?: string; // For rejection or on-hold status
+  primaryAddress?: string;
+  additionalAddresses?: string[];
 }
 
 interface AuthContextType {
@@ -29,6 +31,7 @@ interface AuthContextType {
   login: (email: string, pass: string) => Promise<void>;
   logout: () => void;
   updateUserStatus: (status: UserStatus, reason?: string) => void;
+  updateUserProfile: (data: Partial<User>) => void;
 }
 
 // Demo users - in a real app, this would be a database call
@@ -61,7 +64,11 @@ const demoUsers: Record<string, User> = {
     role: 'buyer',
     name: 'Priya Sharma',
     status: 'Active',
-    digitalId: 'KRS-BUY-12345'
+    digitalId: 'KRS-BUY-12345',
+    primaryAddress: '123, Main Bazaar, Pune, Maharashtra - 411001',
+    additionalAddresses: [
+        '456, Corporate Plaza, MG Road, Pune, Maharashtra - 411002',
+    ]
   },
   'admin@krishisetu.com': {
     id: 'admin-1',
@@ -120,9 +127,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       updateUserInStorage(updatedUser);
     }
   };
+  
+  const updateUserProfile = (data: Partial<User>) => {
+    if (user) {
+        const updatedUser = {...user, ...data};
+        updateUserInStorage(updatedUser);
+    }
+  }
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout, updateUserStatus }}>
+    <AuthContext.Provider value={{ user, loading, login, logout, updateUserStatus, updateUserProfile }}>
       {children}
     </AuthContext.Provider>
   );

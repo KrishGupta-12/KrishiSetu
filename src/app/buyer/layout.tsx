@@ -4,7 +4,7 @@ import { RouteGuard } from '@/components/route-guard';
 import { Logo } from '@/components/logo';
 import { UserNav } from '@/components/user-nav';
 import { MainNav, NavItem } from '@/components/main-nav';
-import { ShoppingCart, Package } from 'lucide-react';
+import { ShoppingCart, Package, User } from 'lucide-react';
 import Link from 'next/link';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
@@ -13,6 +13,7 @@ import { PanelLeft } from 'lucide-react';
 const navItems: NavItem[] = [
   { href: '/buyer/dashboard', title: 'Marketplace', icon: ShoppingCart },
   { href: '/buyer/my-orders', title: 'My Orders', icon: Package },
+  { href: '/buyer/profile', title: 'My Profile', icon: User },
 ];
 
 export default function BuyerLayout({

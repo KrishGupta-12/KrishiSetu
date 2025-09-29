@@ -113,7 +113,7 @@ const inquirySchema = z.object({
     }
     return true;
 }, {
-    message: "Delivery address is required for home delivery.",
+    message: "A delivery address must be selected.",
     path: ["deliveryAddress"],
 });
 
@@ -129,19 +129,28 @@ export default function BuyerDashboard() {
   const { toast } = useToast();
   const [isCartOpen, setIsCartOpen] = useState(false);
 
+  const savedAddresses = useMemo(() => {
+      const addresses = [];
+      if (user?.primaryAddress) addresses.push(user.primaryAddress);
+      if (user?.additionalAddresses) {
+          addresses.push(...user.additionalAddresses.filter(a => a.trim() !== ''));
+      }
+      return addresses;
+  }, [user]);
+
   const form = useForm<z.infer<typeof inquirySchema>>({
     resolver: zodResolver(inquirySchema),
     defaultValues: {
       name: user?.name || '',
       phone: '',
       deliveryMethod: 'pickup',
-      deliveryAddress: '',
+      deliveryAddress: user?.primaryAddress || '',
       items: [],
     },
   });
 
   const handleContact = (farmerName: string) => {
-    window.location.href = `mailto:demo-farmer@example.com?subject=Inquiry about your produce from KrishiSetu&body=Hello ${farmerName}, I'm interested in your listing.`;
+    window.location.href = `mailto:demo-farmer@example.com?subject=Inquiry about your produce from KrishiSetu&body=Hello ${farmerName}, I\'m interested in your listing.`;
   };
 
   const addToCart = (produce: Produce) => {
@@ -205,7 +214,7 @@ export default function BuyerDashboard() {
         name: user?.name || '',
         phone: '',
         deliveryMethod: 'pickup',
-        deliveryAddress: '',
+        deliveryAddress: user?.primaryAddress || '',
         items: [],
     });
     setIsCartOpen(false);
@@ -335,13 +344,30 @@ export default function BuyerDashboard() {
                             </FormItem>
                         )}/>
                         {watchDeliveryMethod === 'delivery' && (
-                             <FormField control={form.control} name="deliveryAddress" render={({ field }) => (
-                                <FormItem>
+                             <FormField
+                                control={form.control}
+                                name="deliveryAddress"
+                                render={({ field }) => (
+                                    <FormItem>
                                     <FormLabel>Delivery Address</FormLabel>
-                                    <FormControl><Input placeholder="Enter your full delivery address" {...field} /></FormControl>
+                                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                        <FormControl>
+                                        <SelectTrigger>
+                                            <SelectValue placeholder="Select a saved address" />
+                                        </SelectTrigger>
+                                        </FormControl>
+                                        <SelectContent>
+                                        {savedAddresses.length > 0 ? savedAddresses.map((addr, i) => (
+                                            <SelectItem key={i} value={addr}>{addr}</SelectItem>
+                                        )) : (
+                                            <div className="p-2 text-sm text-muted-foreground">No saved addresses. Please add one in your profile.</div>
+                                        )}
+                                        </SelectContent>
+                                    </Select>
                                     <FormMessage />
-                                </FormItem>
-                            )}/>
+                                    </FormItem>
+                                )}
+                                />
                         )}
                     </div>
                 )}
