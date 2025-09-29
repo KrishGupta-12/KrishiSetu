@@ -68,7 +68,7 @@ const prompt = ai.definePrompt({
   tools: [mandiPriceTool],
   prompt: `
     You are a market analysis AI for the KrishiSetu platform.
-    Your task is to use the mandiPriceTool to fetch the latest commodity prices.
+    Your task is to use the mandiPriceTool to fetch the latest commodity prices (which are per quintal).
     Then, for each commodity, provide a simple price forecast ('up', 'down', or 'stable').
     
     Base your forecast on a simple mock logic:
@@ -76,7 +76,8 @@ const prompt = ai.definePrompt({
     - If min_price is more than 20% lower than modal_price, forecast 'down'.
     - Otherwise, forecast 'stable'.
 
-    Present the result in the required JSON format. The tool returns prices per quintal (100kg), but you should convert it to per KG for the final output. For example, if modal_price is 2200, the output modal_price should be 22.
+    IMPORTANT: Do not perform any calculations or conversions on the price values themselves.
+    Return the prices as they are given by the tool, but as numbers instead of strings.
   `,
 });
 
@@ -88,6 +89,19 @@ const mandiPriceFlow = ai.defineFlow(
   },
   async () => {
     const { output } = await prompt({});
-    return output!;
+    
+    if (!output) {
+      throw new Error('AI failed to generate market price analysis.');
+    }
+    
+    // Convert prices from per-quintal (100kg) to per-kg
+    const convertedPrices = output.prices.map(priceInfo => ({
+      ...priceInfo,
+      min_price: priceInfo.min_price / 100,
+      max_price: priceInfo.max_price / 100,
+      modal_price: priceInfo.modal_price / 100,
+    }));
+
+    return { prices: convertedPrices };
   }
 );
