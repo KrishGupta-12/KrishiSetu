@@ -60,11 +60,7 @@ export const OrderProvider = ({ children }: { children: ReactNode }) => {
     } else if (user.role === 'buyer') {
       q = query(collection(db, 'orders'), where('buyerId', '==', user.id), orderBy('createdAt', 'desc'));
     } else { // farmer
-      if (!user.digitalId) { 
-        setOrders([]);
-        return;
-      }
-      q = query(collection(db, 'orders'), where('farmerId', '==', user.digitalId), orderBy('createdAt', 'desc'));
+      q = query(collection(db, 'orders'), where('farmerAuthUid', '==', user.id), orderBy('createdAt', 'desc'));
     }
 
     const unsubscribe = onSnapshot(q, (snapshot) => {
