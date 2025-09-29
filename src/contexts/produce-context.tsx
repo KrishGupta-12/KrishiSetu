@@ -2,7 +2,7 @@
 'use client';
 
 import React, { createContext, useState, useContext, ReactNode, useEffect } from 'react';
-import { collection, addDoc, updateDoc, deleteDoc, onSnapshot, doc, query, serverTimestamp, Timestamp, getDoc, getDocs } from 'firebase/firestore';
+import { collection, addDoc, updateDoc, deleteDoc, onSnapshot, doc, query, serverTimestamp, Timestamp, getDoc, getDocs, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { User } from './auth-context';
 
@@ -38,26 +38,48 @@ export const ProduceProvider = ({ children }: { children: ReactNode }) => {
 
   useEffect(() => {
     const q = query(collection(db, 'produce'));
-    const unsubscribe = onSnapshot(q, async (snapshot) => {
-      const listingsData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Produce));
-      
-      // Fetch all trust scores in one go
-      const trustScoresCollection = await getDocs(collection(db, 'trustScores'));
-      const trustScoresMap = new Map<string, number>();
-      trustScoresCollection.forEach(doc => {
-          trustScoresMap.set(doc.id, doc.data().trustScore);
-      });
-      
-      // Map scores to listings
-      const listingsWithScores = listingsData.map(listing => ({
-          ...listing,
-          farmerTrustScore: trustScoresMap.get(listing.farmerId) || undefined
-      }));
+    const unsubscribe = onSnapshot(q, async (produceSnapshot) => {
+        const listingsData = produceSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Produce));
 
-      setProduceListings(listingsWithScores);
+        if (listingsData.length === 0) {
+            setProduceListings([]);
+            return;
+        }
+
+        const farmerIds = [...new Set(listingsData.map(listing => listing.farmerId))];
+        
+        // Firestore 'in' queries are limited to 30 items. 
+        // If there are more than 30 unique farmers, we need to batch the queries.
+        const trustScoresMap = new Map<string, number>();
+        const farmerIdChunks: string[][] = [];
+        for (let i = 0; i < farmerIds.length; i += 30) {
+            farmerIdChunks.push(farmerIds.slice(i, i + 30));
+        }
+
+        try {
+            for (const chunk of farmerIdChunks) {
+                if(chunk.length === 0) continue;
+                const trustScoresQuery = query(collection(db, 'trustScores'), where('farmerId', 'in', chunk));
+                const trustScoresSnapshot = await getDocs(trustScoresQuery);
+                trustScoresSnapshot.forEach(doc => {
+                    trustScoresMap.set(doc.id, doc.data().trustScore);
+                });
+            }
+        } catch (error) {
+            console.error("Error fetching trust scores:", error);
+            // Don't throw, allow the app to function without scores if they fail to load.
+        }
+
+        const listingsWithScores = listingsData.map(listing => ({
+            ...listing,
+            farmerTrustScore: trustScoresMap.get(listing.farmerId)
+        }));
+
+        setProduceListings(listingsWithScores);
     });
+
     return () => unsubscribe();
-  }, []);
+}, []);
 
   const addProduce = async (produce: Omit<Produce, 'id' | 'listedAt' | 'farmerId' | 'farmerName' | 'farmerTrustScore' | 'farmerAuthUid'>, user: User) => {
     if (!user) throw new Error("User must be logged in to add produce.");
@@ -99,4 +121,3 @@ export const ProduceProvider = ({ children }: { children: ReactNode }) => {
     </ProduceContext.Provider>
   );
 };
-
