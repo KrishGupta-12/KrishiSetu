@@ -8,7 +8,7 @@ import {
   UserCheck,
 } from 'lucide-react';
 import { useState, useEffect } from 'react';
-import { format } from 'date-fns';
+import { format, formatDistanceToNow } from 'date-fns';
 
 import {
   Card,
@@ -34,7 +34,7 @@ import {
 } from "@/components/ui/chart"
 import { Bar as BarRechart, BarChart as RechartsBarChart, CartesianGrid, XAxis, YAxis } from "recharts"
 import { db } from '@/lib/firebase';
-import { collection, onSnapshot, query, where, Timestamp } from 'firebase/firestore';
+import { collection, onSnapshot, query, where, Timestamp, orderBy, limit } from 'firebase/firestore';
 
 
 const chartConfig = {
@@ -48,12 +48,19 @@ const chartConfig = {
   },
 } satisfies ChartConfig
 
+interface ActivityItem {
+    type: 'New User' | 'New Listing' | 'Crop Advisory';
+    user: string;
+    timestamp: Timestamp;
+}
+
 export default function AdminDashboard() {
     const [totalUsers, setTotalUsers] = useState(0);
     const [produceListingsCount, setProduceListingsCount] = useState(0);
     const [aiAdvisoriesCount, setAiAdvisoriesCount] = useState(0);
     const [pendingVerifications, setPendingVerifications] = useState(0);
     const [chartData, setChartData] = useState([]);
+    const [recentActivities, setRecentActivities] = useState<ActivityItem[]>([]);
 
     useEffect(() => {
         const usersUnsubscribe = onSnapshot(collection(db, 'users'), (snapshot) => {
@@ -106,14 +113,47 @@ export default function AdminDashboard() {
         const verificationsUnsubscribe = onSnapshot(verificationsQuery, (snapshot) => {
             setPendingVerifications(snapshot.size);
         });
+        
+        // Listeners for Recent Activities
+        const recentUsersQuery = query(collection(db, 'users'), orderBy('createdAt', 'desc'), limit(5));
+        const recentUsersUnsub = onSnapshot(recentUsersQuery, snapshot => {
+            const activities = snapshot.docs.map(doc => ({ type: 'New User', user: doc.data().name || doc.data().email, timestamp: doc.data().createdAt } as ActivityItem));
+            setRecentActivities(prev => [...prev.filter(act => act.type !== 'New User'), ...activities].sort((a,b) => b.timestamp.toMillis() - a.timestamp.toMillis()).slice(0, 5));
+        });
+
+        const recentListingsQuery = query(collection(db, 'produce'), orderBy('listedAt', 'desc'), limit(5));
+        const recentListingsUnsub = onSnapshot(recentListingsQuery, snapshot => {
+            const activities = snapshot.docs.map(doc => ({ type: 'New Listing', user: doc.data().farmerName, timestamp: doc.data().listedAt } as ActivityItem));
+            setRecentActivities(prev => [...prev.filter(act => act.type !== 'New Listing'), ...activities].sort((a,b) => b.timestamp.toMillis() - a.timestamp.toMillis()).slice(0, 5));
+        });
+        
+        const recentAdvisoriesQuery = query(collection(db, 'cropDoctorHistory'), orderBy('createdAt', 'desc'), limit(5));
+        const recentAdvisoriesUnsub = onSnapshot(recentAdvisoriesQuery, snapshot => {
+            const activities = snapshot.docs.map(doc => ({ type: 'Crop Advisory', user: doc.data().userId.substring(0,8), timestamp: doc.data().createdAt } as ActivityItem));
+            setRecentActivities(prev => [...prev.filter(act => act.type !== 'Crop Advisory'), ...activities].sort((a,b) => b.timestamp.toMillis() - a.timestamp.toMillis()).slice(0, 5));
+        });
+
 
         return () => {
             usersUnsubscribe();
             produceUnsubscribe();
             advisoriesUnsubscribe();
             verificationsUnsubscribe();
+            recentUsersUnsub();
+            recentListingsUnsub();
+            recentAdvisoriesUnsub();
         };
     }, []);
+    
+    const renderActivityBadge = (type: ActivityItem['type']) => {
+        switch(type) {
+            case 'New User': return <Badge variant="outline" className="bg-green-100 text-green-800 border-green-200">{type}</Badge>;
+            case 'New Listing': return <Badge variant="outline">{type}</Badge>;
+            case 'Crop Advisory': return <Badge variant="outline" className="bg-blue-100 text-blue-800 border-blue-200">{type}</Badge>;
+            default: return <Badge>{type}</Badge>;
+        }
+    }
+
 
   return (
     <div className="flex flex-col gap-6">
@@ -207,51 +247,25 @@ export default function AdminDashboard() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                <TableRow>
-                  <TableCell>
-                    <div className="font-medium">farmer@...</div>
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant="outline">New Listing</Badge>
-                  </TableCell>
-                  <TableCell className="text-right">2m ago</TableCell>
-                </TableRow>
-                <TableRow>
-                  <TableCell>
-                    <div className="font-medium">admin@...</div>
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant="default" className="bg-destructive">Pushed Alert</Badge>
-                  </TableCell>
-                  <TableCell className="text-right">10m ago</TableCell>
-                </TableRow>
-                <TableRow>
-                  <TableCell>
-                    <div className="font-medium">buyer@...</div>
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant="secondary">Contacted Farmer</Badge>
-                  </TableCell>
-                  <TableCell className="text-right">30m ago</TableCell>
-                </TableRow>
-                 <TableRow>
-                  <TableCell>
-                    <div className="font-medium">farmer2@...</div>
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant="outline" className="bg-green-100 text-green-800 border-green-200">New User</Badge>
-                  </TableCell>
-                  <TableCell className="text-right">1h ago</TableCell>
-                </TableRow>
-                <TableRow>
-                  <TableCell>
-                    <div className="font-medium">farmer@...</div>
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant="outline" className="bg-blue-100 text-blue-800 border-blue-200">Crop Advisory</Badge>
-                  </TableCell>
-                  <TableCell className="text-right">2h ago</TableCell>
-                </TableRow>
+                {recentActivities.length > 0 ? recentActivities.map((activity, index) => (
+                    <TableRow key={index}>
+                        <TableCell>
+                            <div className="font-medium">{activity.user}</div>
+                        </TableCell>
+                        <TableCell>
+                            {renderActivityBadge(activity.type)}
+                        </TableCell>
+                        <TableCell className="text-right text-xs text-muted-foreground">
+                            {activity.timestamp ? formatDistanceToNow(activity.timestamp.toDate(), { addSuffix: true }) : ''}
+                        </TableCell>
+                    </TableRow>
+                )) : (
+                    <TableRow>
+                        <TableCell colSpan={3} className="text-center h-24 text-muted-foreground">
+                            No recent activities.
+                        </TableCell>
+                    </TableRow>
+                )}
               </TableBody>
             </Table>
           </CardContent>
@@ -260,3 +274,5 @@ export default function AdminDashboard() {
     </div>
   );
 }
+
+    
