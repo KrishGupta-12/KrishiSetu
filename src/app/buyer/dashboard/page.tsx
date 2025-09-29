@@ -134,6 +134,7 @@ export default function BuyerDashboard() {
         }
     }
     fetchMarketData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   
   const savedAddresses = useMemo(() => {
