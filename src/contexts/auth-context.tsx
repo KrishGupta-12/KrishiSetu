@@ -10,12 +10,14 @@ import {
 import { useRouter } from 'next/navigation';
 
 export type UserRole = 'admin' | 'farmer' | 'buyer';
+export type UserStatus = 'Active' | 'Verified' | 'Pending' | 'Rejected' | 'Inactive';
 
 export interface User {
   id: string;
   email: string;
   role: UserRole;
   name?: string;
+  status?: UserStatus;
 }
 
 interface AuthContextType {
@@ -23,6 +25,7 @@ interface AuthContextType {
   loading: boolean;
   login: (email: string, pass: string) => Promise<void>;
   logout: () => void;
+  updateUserStatus: (status: UserStatus) => void;
 }
 
 // Demo users - in a real app, this would be a database call
@@ -32,22 +35,32 @@ const demoUsers: Record<string, User> = {
     email: 'farmer@krishisetu.com',
     role: 'farmer',
     name: 'Ramesh Kumar',
+    status: 'Verified',
+  },
+   'farmer2@example.com': {
+    id: 'farmer-2',
+    email: 'farmer2@example.com',
+    role: 'farmer',
+    name: 'Sita Devi',
+    status: 'Pending',
   },
   'buyer@krishisetu.com': {
     id: 'buyer-1',
     email: 'buyer@krishisetu.com',
     role: 'buyer',
     name: 'Priya Sharma',
+    status: 'Active',
   },
   'admin@krishisetu.com': {
     id: 'admin-1',
     email: 'admin@krishisetu.com',
     role: 'admin',
     name: 'Admin User',
+    status: 'Active',
   },
 };
 
-const AuthContext = createContext<AuthContextType | undefined>(undefined);
+export const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
@@ -62,13 +75,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     setLoading(false);
   }, []);
+  
+  const updateUserInStorage = (updatedUser: User) => {
+    sessionStorage.setItem('krishisetu-user', JSON.stringify(updatedUser));
+    setUser(updatedUser);
+  }
 
   const login = async (email: string, pass: string) => {
     // This is a mock login. In a real app, you'd validate credentials against a server.
     const foundUser = demoUsers[email.toLowerCase()];
     if (foundUser) {
-      sessionStorage.setItem('krishisetu-user', JSON.stringify(foundUser));
-      setUser(foundUser);
+      updateUserInStorage(foundUser);
     } else {
       throw new Error('Invalid email or password.');
     }
@@ -81,17 +98,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     router.push('/');
   };
 
+  const updateUserStatus = (status: UserStatus) => {
+    if (user) {
+      const updatedUser = { ...user, status };
+      updateUserInStorage(updatedUser);
+    }
+  };
+
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout }}>
+    <AuthContext.Provider value={{ user, loading, login, logout, updateUserStatus }}>
       {children}
     </AuthContext.Provider>
   );
 }
-
-export const useAuth = () => {
-  const context = useContext(AuthContext);
-  if (context === undefined) {
-    throw new Error('useAuth must be used within an AuthProvider');
-  }
-  return context;
-};

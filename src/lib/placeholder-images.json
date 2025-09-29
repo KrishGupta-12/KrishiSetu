@@ -49,6 +49,12 @@
       "imageHint": "farmer portrait"
     },
     {
+      "id": "avatar-farmer-2",
+      "description": "Placeholder avatar for a second farmer.",
+      "imageUrl": "https://images.unsplash.com/photo-1596221527145-1049239922b5?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwyfHxpbmRpYW4lMjBmYXJtZXJ8ZW58MHx8fHwxNzU5MjAwODU5fDA&ixlib=rb-4.0.3&q=80&w=1080",
+      "imageHint": "indian farmer"
+    },
+    {
       "id": "avatar-buyer",
       "description": "Placeholder avatar for a buyer.",
       "imageUrl": "https://images.unsplash.com/photo-1741042174142-c9daa8ba8b6f?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw5fHxwZXJzb24lMjBtYXJrZXR8ZW58MHx8fHwxNzU5MTE4Mzk2fDA&ixlib=rb-4.1.0&q=80&w=1080",
@@ -59,6 +65,24 @@
       "description": "Placeholder avatar for an admin.",
       "imageUrl": "https://images.unsplash.com/photo-1560250097-0b93528c311a?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxfHxwcm9mZXNzaW9uYWwlMjBwZXJzb258ZW58MHx8fHwxNzU5MDI4MjYxfDA&ixlib=rb-4.1.0&q=80&w=1080",
       "imageHint": "professional person"
+    },
+    {
+      "id": "id-card-placeholder",
+      "description": "A placeholder image for a government ID card.",
+      "imageUrl": "https://images.unsplash.com/photo-1637070155805-e6fbee6ec2cf?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw1fHxpZCUyMGNhcmR8ZW58MHx8fHwxNzU5MDg4NjI3fDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "id card"
+    },
+    {
+      "id": "farm-1",
+      "description": "A picture of a farm field.",
+      "imageUrl": "https://images.unsplash.com/photo-1612298389479-585588cab492?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw2fHxmYXJtJTIwZmllbGR8ZW58MHx8fHwxNzU5MDQ3MzA5fDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "farm field"
+    },
+    {
+      "id": "farm-2",
+      "description": "Another picture of a farm, showing crops.",
+      "imageUrl": "https://images.unsplash.com/photo-1727514606766-cca0573f1fb5?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw2fHxmYXJtJTIwY3JvcHN8ZW58MHx8fHwxNzU5MTIwODU0fDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "farm crops"
     }
   ]
 }

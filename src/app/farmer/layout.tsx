@@ -1,26 +1,36 @@
 'use client';
-
+import { useAuth } from '@/hooks/use-auth';
 import {
   LayoutDashboard,
   User,
   Leaf,
   Tractor,
   MessageSquare,
-  PackageCheck
+  PackageCheck,
+  UserCheck,
+  ShieldCheck,
+  AlertTriangle,
 } from 'lucide-react';
-
 import { RouteGuard } from '@/components/route-guard';
 import { MainNav, NavItem } from '@/components/main-nav';
 import { Logo } from '@/components/logo';
 import { UserNav } from '@/components/user-nav';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
 import { PanelLeft } from 'lucide-react';
 import Link from 'next/link';
 
 const navItems: NavItem[] = [
   { href: '/farmer/dashboard', title: 'Dashboard', icon: LayoutDashboard },
   { href: '/farmer/profile', title: 'My Profile', icon: User },
+  { href: '/farmer/verification', title: 'Verification', icon: UserCheck },
   { href: '/farmer/crop-doctor', title: 'Crop Doctor', icon: Leaf },
   { href: '/farmer/produce', title: 'My Produce', icon: Tractor },
   { href: '/farmer/requests', title: 'Incoming Requests', icon: PackageCheck },
@@ -32,6 +42,41 @@ export default function FarmerLayout({
 }: {
   children: React.ReactNode;
 }) {
+  const { user } = useAuth();
+  const isVerified = user?.status === 'Verified';
+  const isRejected = user?.status === 'Rejected';
+
+  const UnverifiedCover = () => (
+    <div className="flex flex-1 items-center justify-center">
+      <Card className="w-full max-w-md text-center">
+        <CardHeader>
+           <div className="mx-auto bg-yellow-100 p-3 rounded-full w-fit">
+            <AlertTriangle className="h-8 w-8 text-yellow-600" />
+           </div>
+          <CardTitle className="mt-4">Verification Required</CardTitle>
+          <CardDescription>
+            {isRejected 
+              ? "Your previous verification submission was rejected. Please review the feedback and resubmit."
+              : "Your profile is pending verification. Please complete the verification process to access all features of KrishiSetu."}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <p className="text-sm text-muted-foreground mb-4">
+             {isRejected 
+              ? "An admin has reviewed your application and requires changes."
+              : "Submitting your details helps build trust in the community and unlocks the marketplace."}
+          </p>
+          <Button asChild>
+            <Link href="/farmer/verification">
+              <ShieldCheck className="mr-2 h-4 w-4" /> 
+              {isRejected ? 'Resubmit Verification' : 'Start Verification'}
+            </Link>
+          </Button>
+        </CardContent>
+      </Card>
+    </div>
+  );
+
   return (
     <RouteGuard allowedRoles={['farmer']}>
       <div className="grid min-h-screen w-full md:grid-cols-[220px_1fr] lg:grid-cols-[280px_1fr]">
@@ -78,7 +123,7 @@ export default function FarmerLayout({
             <UserNav />
           </header>
           <main className="flex flex-1 flex-col gap-4 p-4 lg:gap-6 lg:p-6 bg-background">
-            {children}
+             {isVerified ? children : <UnverifiedCover />}
           </main>
         </div>
       </div>

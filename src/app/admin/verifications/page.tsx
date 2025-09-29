@@ -1,0 +1,192 @@
+'use client';
+
+import { useState } from 'react';
+import Image from 'next/image';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { MoreHorizontal, CheckCircle, XCircle, Clock, Eye } from 'lucide-react';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from '@/components/ui/dialog';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { PlaceHolderImages } from '@/lib/placeholder-images';
+import { useToast } from '@/hooks/use-toast';
+
+type VerificationStatus = 'Pending' | 'Approved' | 'Rejected' | 'On Hold';
+
+const initialVerifications = [
+  { id: 'ver-1', farmerName: 'Sita Devi', submissionDate: '2024-07-20', status: 'Pending' as VerificationStatus, details: {
+    fullName: "Sita Devi",
+    location: "Nashik, Maharashtra",
+    farmingSince: "2010",
+    mainCrops: "Grapes, Onions",
+    landSize: "10 Acres",
+    idPhoto: PlaceHolderImages.find(p => p.id === 'id-card-placeholder')?.imageUrl,
+    farmerPhoto: PlaceHolderImages.find(p => p.id === 'avatar-farmer-2')?.imageUrl,
+    farmPhotos: [
+        PlaceHolderImages.find(p => p.id === 'farm-1')?.imageUrl,
+        PlaceHolderImages.find(p => p.id === 'farm-2')?.imageUrl,
+    ]
+  }},
+  { id: 'ver-2', farmerName: 'Gopal Verma', submissionDate: '2024-07-19', status: 'Rejected' as VerificationStatus, details: { /* ... */ } },
+  { id: 'ver-3', farmerName: 'Amit Patel', submissionDate: '2024-07-18', status: 'On Hold' as VerificationStatus, details: { /* ... */ } },
+  { id: 'ver-4', farmerName: 'Ramesh Kumar', submissionDate: '2024-07-15', status: 'Approved' as VerificationStatus, details: { /* ... */ } },
+];
+
+export default function AdminVerificationsPage() {
+  const [verifications, setVerifications] = useState(initialVerifications);
+  const [selectedVerification, setSelectedVerification] = useState<any | null>(null);
+  const { toast } = useToast();
+
+  const handleStatusChange = (id: string, status: VerificationStatus) => {
+    setVerifications(prev =>
+      prev.map(v => (v.id === id ? { ...v, status } : v))
+    );
+    toast({
+        title: `Application ${status}`,
+        description: `The farmer's verification status has been updated.`
+    });
+    setSelectedVerification(null);
+  };
+
+  const statusCounts = verifications.reduce((acc, v) => {
+    acc[v.status] = (acc[v.status] || 0) + 1;
+    acc.All = (acc.All || 0) + 1;
+    return acc;
+  }, {} as Record<string, number>);
+
+  return (
+    <div className="space-y-6">
+      <Card>
+        <CardHeader>
+          <CardTitle>Farmer Verifications</CardTitle>
+          <CardDescription>
+            Review and manage farmer verification submissions.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Tabs defaultValue="Pending">
+            <TabsList className="grid w-full grid-cols-5 mb-4">
+              {['All', 'Pending', 'Approved', 'Rejected', 'On Hold'].map(status => (
+                  <TabsTrigger key={status} value={status}>{status} ({statusCounts[status] || 0})</TabsTrigger>
+              ))}
+            </TabsList>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Farmer Name</TableHead>
+                  <TableHead>Submission Date</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {verifications.map((verification) => (
+                  <TableRow key={verification.id}>
+                    <TableCell className="font-medium">{verification.farmerName}</TableCell>
+                    <TableCell>{verification.submissionDate}</TableCell>
+                    <TableCell>
+                      <Badge variant={
+                          verification.status === 'Approved' ? 'outline'
+                          : verification.status === 'Pending' ? 'secondary'
+                          : verification.status === 'On Hold' ? 'default'
+                          : 'destructive'
+                      }>{verification.status}</Badge>
+                    </TableCell>
+                    <TableCell>
+                       <Button variant="outline" size="sm" onClick={() => setSelectedVerification(verification)}>
+                            <Eye className="mr-2 h-4 w-4" /> View Details
+                        </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </Tabs>
+        </CardContent>
+      </Card>
+      
+      <Dialog open={!!selectedVerification} onOpenChange={(open) => !open && setSelectedVerification(null)}>
+        <DialogContent className="max-w-3xl">
+          <DialogHeader>
+            <DialogTitle>Verification Details for {selectedVerification?.farmerName}</DialogTitle>
+            <DialogDescription>
+                Review the submitted information below and take action.
+            </DialogDescription>
+          </DialogHeader>
+          {selectedVerification?.details && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-h-[70vh] overflow-y-auto p-1">
+                <div className="space-y-4">
+                    <h3 className="font-semibold">Personal Details</h3>
+                    <p><strong>Full Name:</strong> {selectedVerification.details.fullName}</p>
+                    <p><strong>Location:</strong> {selectedVerification.details.location}</p>
+                    <p><strong>Farming Since:</strong> {selectedVerification.details.farmingSince}</p>
+                    
+                    <h3 className="font-semibold mt-4">Farm Details</h3>
+                    <p><strong>Main Crops:</strong> {selectedVerification.details.mainCrops}</p>
+                    <p><strong>Land Size:</strong> {selectedVerification.details.landSize}</p>
+                </div>
+                 <div className="space-y-4">
+                    <h3 className="font-semibold">Submitted Documents</h3>
+                    <div>
+                        <p className="font-medium">Farmer's Photo</p>
+                        <Image src={selectedVerification.details.farmerPhoto} alt="Farmer" width={150} height={150} className="rounded-lg mt-1 border" />
+                    </div>
+                     <div>
+                        <p className="font-medium">Government ID</p>
+                        <Image src={selectedVerification.details.idPhoto} alt="ID Card" width={250} height={150} className="rounded-lg mt-1 border" />
+                    </div>
+                     <div>
+                        <p className="font-medium">Farm Photos</p>
+                        <div className="flex gap-2 mt-1">
+                        {selectedVerification.details.farmPhotos?.map((photo: string, index: number) => (
+                            <Image key={index} src={photo} alt={`Farm Photo ${index+1}`} width={150} height={100} className="rounded-lg border object-cover" />
+                        ))}
+                        </div>
+                    </div>
+                 </div>
+            </div>
+          )}
+          <DialogFooter>
+             <Button variant="outline" onClick={() => handleStatusChange(selectedVerification.id, 'On Hold')}>
+                <Clock className="mr-2 h-4 w-4" />On Hold
+            </Button>
+            <Button variant="destructive" onClick={() => handleStatusChange(selectedVerification.id, 'Rejected')}>
+                <XCircle className="mr-2 h-4 w-4" />Reject
+            </Button>
+            <Button className="bg-green-600 hover:bg-green-700" onClick={() => handleStatusChange(selectedVerification.id, 'Approved')}>
+                <CheckCircle className="mr-2 h-4 w-4" />Approve
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

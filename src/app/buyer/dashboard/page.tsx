@@ -33,7 +33,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { useProduce, Produce } from '@/hooks/use-produce';
-import { useAuth } from '@/hooks/use-auth';
+import { useAuth, User } from '@/hooks/use-auth';
 import {
   Form,
   FormControl,
@@ -80,14 +80,14 @@ const priceForecasts = {
 const farmerData: any = {
     'farmer-1': {
         digitalId: 'UKJ789P123',
-        creditScore: 4.5,
-        verified: true,
+        trustScore: 88,
+        status: 'Verified',
         location: 'Pune, Maharashtra',
     },
     'farmer-2': {
         digitalId: 'XYZ456Q789',
-        creditScore: 4.2,
-        verified: true,
+        trustScore: 65,
+        status: 'Verified',
         location: 'Nashik, Maharashtra',
     }
 }
@@ -119,7 +119,7 @@ const inquirySchema = z.object({
 
 
 export default function BuyerDashboard() {
-  const { user } = useAuth();
+  const { user } = useAuth() as { user: User };
   const { produceListings } = useProduce();
   const { addInquiry } = useInquiries();
   const [searchTerm, setSearchTerm] = useState('');
@@ -433,7 +433,7 @@ export default function BuyerDashboard() {
                             <p><strong>Name:</strong> {produce.farmerName}</p>
                             <p><strong>Location:</strong> {farmer?.location}</p>
                             <div className="flex items-center gap-2"><strong>Digital ID:</strong> <Badge variant="secondary">{farmer?.digitalId}</Badge></div>
-                            <div className="flex items-center gap-2"><strong>Trust Score:</strong> <div className="flex items-center">{farmer?.creditScore} <Star className="h-4 w-4 ml-1 text-yellow-500 fill-yellow-500"/></div></div>
+                            <div className="flex items-center gap-2"><strong>Trust Score:</strong> <div className="flex items-center">{farmer?.trustScore} <Star className="h-4 w-4 ml-1 text-yellow-500 fill-yellow-500"/></div></div>
                             <p><strong>Crops Listed:</strong> {produceListings.filter(p => p.farmerId === produce.farmerId).map(p => p.cropName).join(', ')}</p>
                         </div>
                          <DialogFooter>
@@ -445,8 +445,8 @@ export default function BuyerDashboard() {
                 </Dialog>
                 
                 <div className="flex items-center gap-2">
-                  {farmer?.verified && <Badge variant="outline" className="border-green-500 text-green-700 flex items-center gap-1"><ShieldCheck className="h-3 w-3" />Verified</Badge>}
-                  <Badge variant="secondary" className="flex items-center gap-1">{farmer?.creditScore} <Star className="h-3 w-3"/></Badge>
+                  {farmer?.status === 'Verified' && <Badge variant="outline" className="border-green-500 text-green-700 flex items-center gap-1"><ShieldCheck className="h-3 w-3" />Verified</Badge>}
+                  <Badge variant="secondary" className="flex items-center gap-1">{farmer?.trustScore} <Star className="h-3 w-3"/></Badge>
                 </div>
 
                 <div className="mt-2 flex justify-between items-baseline">

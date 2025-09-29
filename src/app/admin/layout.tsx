@@ -6,6 +6,7 @@ import {
   ShoppingBasket,
   BarChart4,
   ShieldAlert,
+  UserCheck,
 } from 'lucide-react';
 import { RouteGuard } from '@/components/route-guard';
 import { MainNav, NavItem } from '@/components/main-nav';
@@ -16,6 +17,7 @@ import { Separator } from '@/components/ui/separator';
 const navItems: NavItem[] = [
   { href: '/admin/dashboard', title: 'Dashboard', icon: LayoutDashboard },
   { href: '/admin/users', title: 'Manage Users', icon: Users },
+  { href: '/admin/verifications', title: 'Verifications', icon: UserCheck, badge: '5' },
   { href: '/admin/listings', title: 'Produce Listings', icon: ShoppingBasket },
   { href: '/admin/alerts', title: 'Push Alerts', icon: ShieldAlert },
   { href: '/admin/analytics', title: 'Analytics', icon: BarChart4 },
