@@ -1,3 +1,64 @@
 {
-  "placeholderImages": []
+  "placeholderImages": [
+    {
+      "id": "hero-background",
+      "description": "A lush green field under a clear blue sky, representing agriculture.",
+      "imageUrl": "https://images.unsplash.com/photo-1703502683999-6d1ce93d858f?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw5fHxmYXJtJTIwbGFuZHNjYXBlfGVufDB8fHx8MTc1OTA3Nzc4N3ww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "farm landscape"
+    },
+    {
+      "id": "crop-1",
+      "description": "A close-up of a tomato plant with some yellowing leaves.",
+      "imageUrl": "https://images.unsplash.com/photo-1730220236935-9303f611e21d?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw3fHx0b21hdG8lMjBwbGFudHxlbnwwfHx8fDE3NTkwNjgyNDZ8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "tomato plant"
+    },
+    {
+      "id": "crop-2",
+      "description": "A field of healthy wheat crops.",
+      "imageUrl": "https://images.unsplash.com/photo-1594842059196-5b6b8fa73187?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw3fHx3aGVhdCUyMGZpZWxkfGVufDB8fHx8MTc1OTAzMzE2OHww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "wheat field"
+    },
+    {
+      "id": "crop-3",
+      "description": "Corn stalks showing signs of pest damage.",
+      "imageUrl": "https://images.unsplash.com/photo-1655891186244-8cd3a9047a53?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxMHx8Y29ybiUyMGZpZWxkfGVufDB8fHx8MTc1OTExNzQ4NXww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "corn field"
+    },
+    {
+      "id": "produce-1",
+      "description": "A basket of fresh, red tomatoes.",
+      "imageUrl": "https://images.unsplash.com/photo-1683009118720-8424c9dd58e8?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw4fHxmcmVzaCUyMHRvbWF0b2VzfGVufDB8fHx8MTc1OTA0MjI3M3ww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "fresh tomatoes"
+    },
+    {
+      "id": "produce-2",
+      "description": "Several cobs of corn, husked and ready.",
+      "imageUrl": "https://images.unsplash.com/photo-1645247909115-223961c2c703?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw0fHxjb3JuJTIwY29ic3xlbnwwfHx8fDE3NTkwNDkzNjl8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "corn cobs"
+    },
+    {
+      "id": "produce-3",
+      "description": "A pile of wheat grains.",
+      "imageUrl": "https://images.unsplash.com/photo-1627483375898-6adcdb24cb50?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw2fHx3aGVhdCUyMGdyYWluc3xlbnwwfHx8fDE3NTkwMzU1Nzl8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "wheat grains"
+    },
+    {
+      "id": "avatar-farmer",
+      "description": "Placeholder avatar for a farmer.",
+      "imageUrl": "https://images.unsplash.com/photo-1655979910802-4ef8cc3704c4?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw0fHxmYXJtZXIlMjBwb3J0cmFpdHxlbnwwfHx8fDE3NTkwNzU4OTJ8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "farmer portrait"
+    },
+    {
+      "id": "avatar-buyer",
+      "description": "Placeholder avatar for a buyer.",
+      "imageUrl": "https://images.unsplash.com/photo-1741042174142-c9daa8ba8b6f?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw5fHxwZXJzb24lMjBtYXJrZXR8ZW58MHx8fHwxNzU5MTE4Mzk2fDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "person market"
+    },
+    {
+      "id": "avatar-admin",
+      "description": "Placeholder avatar for an admin.",
+      "imageUrl": "https://images.unsplash.com/photo-1560250097-0b93528c311a?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxfHxwcm9mZXNzaW9uYWwlMjBwZXJzb258ZW58MHx8fHwxNzU5MDI4MjYxfDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "professional person"
+    }
+  ]
 }
