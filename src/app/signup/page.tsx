@@ -27,6 +27,9 @@ const signupSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters.'),
   email: z.string().email('Please enter a valid email.'),
   password: z.string().min(8, 'Password must be at least 8 characters.'),
+  phone: z.string().min(10, 'Please enter a valid 10-digit phone number.').max(10),
+  city: z.string().min(2, 'City is required.'),
+  state: z.string().min(2, 'State is required.'),
   role: z.enum(['farmer', 'buyer'], {
     required_error: 'You need to select a role.',
   }),
@@ -43,6 +46,9 @@ export default function SignupPage() {
       name: '',
       email: '',
       password: '',
+      phone: '',
+      city: '',
+      state: '',
     },
   });
 
@@ -64,7 +70,7 @@ export default function SignupPage() {
 
   return (
     <div className="flex min-h-screen flex-col items-center justify-center p-4">
-      <div className="w-full max-w-sm">
+      <div className="w-full max-w-md">
         <div className="mb-8 flex justify-center">
           <Link href="/"><Logo className="h-12 w-auto" /></Link>
         </div>
@@ -86,6 +92,47 @@ export default function SignupPage() {
                 </FormItem>
               )}
             />
+             <FormField
+              control={form.control}
+              name="phone"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Phone Number</FormLabel>
+                  <FormControl>
+                    <Input type="tel" placeholder="Your 10-digit mobile number" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+             <div className="grid grid-cols-2 gap-4">
+                <FormField
+                control={form.control}
+                name="city"
+                render={({ field }) => (
+                    <FormItem>
+                    <FormLabel>City</FormLabel>
+                    <FormControl>
+                        <Input placeholder="Your city" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                    </FormItem>
+                )}
+                />
+                 <FormField
+                control={form.control}
+                name="state"
+                render={({ field }) => (
+                    <FormItem>
+                    <FormLabel>State</FormLabel>
+                    <FormControl>
+                        <Input placeholder="Your state" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                    </FormItem>
+                )}
+                />
+            </div>
             <FormField
               control={form.control}
               name="email"

@@ -1,8 +1,8 @@
 'use client';
-import { useAuth } from '@/hooks/use-auth';
+import { useAuth, User } from '@/hooks/use-auth';
 import {
   LayoutDashboard,
-  User,
+  User as UserIcon,
   Leaf,
   Tractor,
   MessageSquare,
@@ -10,6 +10,7 @@ import {
   UserCheck,
   ShieldCheck,
   AlertTriangle,
+  MailWarning
 } from 'lucide-react';
 import { RouteGuard } from '@/components/route-guard';
 import { MainNav, NavItem } from '@/components/main-nav';
@@ -29,7 +30,7 @@ import Link from 'next/link';
 
 const navItems: NavItem[] = [
   { href: '/farmer/dashboard', title: 'Dashboard', icon: LayoutDashboard },
-  { href: '/farmer/profile', title: 'My Profile', icon: User },
+  { href: '/farmer/profile', title: 'My Profile', icon: UserIcon },
   { href: '/farmer/verification', title: 'Verification', icon: UserCheck },
   { href: '/farmer/crop-doctor', title: 'Crop Doctor', icon: Leaf },
   { href: '/farmer/produce', title: 'My Produce', icon: Tractor },
@@ -42,40 +43,61 @@ export default function FarmerLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const { user } = useAuth();
+  const { user } = useAuth() as { user: User };
   const isVerified = user?.status === 'Verified';
+  const isPending = user?.status === 'Pending';
   const isRejected = user?.status === 'Rejected';
+  const isOnHold = user?.status === 'On Hold';
+  const needsAttention = !isVerified;
 
-  const UnverifiedCover = () => (
-    <div className="flex flex-1 items-center justify-center">
-      <Card className="w-full max-w-md text-center">
-        <CardHeader>
-           <div className="mx-auto bg-yellow-100 p-3 rounded-full w-fit">
-            <AlertTriangle className="h-8 w-8 text-yellow-600" />
-           </div>
-          <CardTitle className="mt-4">Verification Required</CardTitle>
-          <CardDescription>
-            {isRejected 
-              ? "Your previous verification submission was rejected. Please review the feedback and resubmit."
-              : "Your profile is pending verification. Please complete the verification process to access all features of KrishiSetu."}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <p className="text-sm text-muted-foreground mb-4">
-             {isRejected 
-              ? "An admin has reviewed your application and requires changes."
-              : "Submitting your details helps build trust in the community and unlocks the marketplace."}
-          </p>
-          <Button asChild>
-            <Link href="/farmer/verification">
-              <ShieldCheck className="mr-2 h-4 w-4" /> 
-              {isRejected ? 'Resubmit Verification' : 'Start Verification'}
-            </Link>
-          </Button>
-        </CardContent>
-      </Card>
-    </div>
-  );
+  const UnverifiedCover = () => {
+    let title = "Verification Required";
+    let description = "Your profile is pending verification. Please complete the verification process to access all features of KrishiSetu.";
+    let buttonText = "Start Verification";
+    let icon = <AlertTriangle className="h-8 w-8 text-yellow-600" />;
+    
+    if (isPending) {
+        title = "Verification Pending Review";
+        description = "Your submission has been received and is currently being reviewed by our team. You'll be notified once the process is complete.";
+        buttonText = "View Submission";
+    } else if (isRejected) {
+        title = "Verification Rejected";
+        description = `Your previous verification submission was rejected. Reason: ${user?.reason || "No reason provided."} Please review the feedback and resubmit.`;
+        buttonText = "Resubmit Verification";
+        icon = <XCircle className="h-8 w-8 text-red-600" />;
+    } else if (isOnHold) {
+        title = "Verification On Hold";
+        description = `Your application needs attention. The admin has requested changes. Reason: ${user?.reason || "Please check your submission."}`;
+        buttonText = "Update Submission";
+        icon = <MailWarning className="h-8 w-8 text-blue-600" />;
+    }
+
+    return (
+      <div className="flex flex-1 items-center justify-center">
+        <Card className="w-full max-w-md text-center">
+          <CardHeader>
+             <div className="mx-auto bg-muted p-3 rounded-full w-fit">
+              {icon}
+             </div>
+            <CardTitle className="mt-4">{title}</CardTitle>
+            <CardDescription>{description}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            { isPending ? (
+              <p className="text-sm text-muted-foreground">Thank you for your patience.</p>
+            ) : (
+              <Button asChild>
+                <Link href="/farmer/verification">
+                  <ShieldCheck className="mr-2 h-4 w-4" /> 
+                  {buttonText}
+                </Link>
+              </Button>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+    );
+  };
 
   return (
     <RouteGuard allowedRoles={['farmer']}>
@@ -123,7 +145,7 @@ export default function FarmerLayout({
             <UserNav />
           </header>
           <main className="flex flex-1 flex-col gap-4 p-4 lg:gap-6 lg:p-6 bg-background">
-             {isVerified ? children : <UnverifiedCover />}
+             {needsAttention ? <UnverifiedCover /> : children}
           </main>
         </div>
       </div>

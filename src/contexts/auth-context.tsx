@@ -10,7 +10,7 @@ import {
 import { useRouter } from 'next/navigation';
 
 export type UserRole = 'admin' | 'farmer' | 'buyer';
-export type UserStatus = 'Active' | 'Verified' | 'Pending' | 'Rejected' | 'Inactive';
+export type UserStatus = 'Active' | 'Verified' | 'Pending' | 'Rejected' | 'Inactive' | 'On Hold';
 
 export interface User {
   id: string;
@@ -18,6 +18,7 @@ export interface User {
   role: UserRole;
   name?: string;
   status?: UserStatus;
+  reason?: string; // For rejection or on-hold status
 }
 
 interface AuthContextType {
@@ -25,7 +26,7 @@ interface AuthContextType {
   loading: boolean;
   login: (email: string, pass: string) => Promise<void>;
   logout: () => void;
-  updateUserStatus: (status: UserStatus) => void;
+  updateUserStatus: (status: UserStatus, reason?: string) => void;
 }
 
 // Demo users - in a real app, this would be a database call
@@ -50,6 +51,7 @@ const demoUsers: Record<string, User> = {
     role: 'farmer',
     name: 'Gopal Verma',
     status: 'Rejected',
+    reason: "ID photo was unclear."
   },
   'buyer@krishisetu.com': {
     id: 'buyer-1',
@@ -105,9 +107,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     router.push('/login');
   };
 
-  const updateUserStatus = (status: UserStatus) => {
+  const updateUserStatus = (status: UserStatus, reason?: string) => {
     if (user) {
-      const updatedUser = { ...user, status };
+      const updatedUser = { ...user, status, reason: reason || user.reason };
+      // If status is changed away from Rejected or On Hold, clear the reason.
+      if (status === 'Verified' || status === 'Pending') {
+        delete updatedUser.reason;
+      }
       updateUserInStorage(updatedUser);
     }
   };

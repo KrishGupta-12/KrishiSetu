@@ -21,6 +21,16 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { MoreHorizontal, CheckCircle, XCircle, Clock, Eye } from 'lucide-react';
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
+import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -38,6 +48,8 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 import { useToast } from '@/hooks/use-toast';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 
 type VerificationStatus = 'Pending' | 'Approved' | 'Rejected' | 'On Hold';
 type TabStatus = VerificationStatus | 'All';
@@ -56,8 +68,8 @@ const initialVerifications = [
         PlaceHolderImages.find(p => p.id === 'farm-2')?.imageUrl,
     ]
   }},
-  { id: 'ver-2', farmerName: 'Gopal Verma', submissionDate: '2024-07-19', status: 'Rejected' as VerificationStatus, details: { /* ... */ } },
-  { id: 'ver-3', farmerName: 'Amit Patel', submissionDate: '2024-07-18', status: 'On Hold' as VerificationStatus, details: { /* ... */ } },
+  { id: 'ver-2', farmerName: 'Gopal Verma', submissionDate: '2024-07-19', status: 'Rejected' as VerificationStatus, reason: "ID photo was unclear.", details: { /* ... */ } },
+  { id: 'ver-3', farmerName: 'Amit Patel', submissionDate: '2024-07-18', status: 'On Hold' as VerificationStatus, reason: "Requesting clearer pictures of the farm.", details: { /* ... */ } },
   { id: 'ver-4', farmerName: 'Ramesh Kumar', submissionDate: '2024-07-15', status: 'Approved' as VerificationStatus, details: { /* ... */ } },
 ];
 
@@ -65,17 +77,21 @@ export default function AdminVerificationsPage() {
   const [verifications, setVerifications] = useState(initialVerifications);
   const [selectedVerification, setSelectedVerification] = useState<any | null>(null);
   const [activeTab, setActiveTab] = useState<TabStatus>('Pending');
+  const [onHoldReason, setOnHoldReason] = useState('');
+  const [showOnHoldDialog, setShowOnHoldDialog] = useState(false);
   const { toast } = useToast();
 
-  const handleStatusChange = (id: string, status: VerificationStatus) => {
+  const handleStatusChange = (id: string, status: VerificationStatus, reason?: string) => {
     setVerifications(prev =>
-      prev.map(v => (v.id === id ? { ...v, status } : v))
+      prev.map(v => (v.id === id ? { ...v, status, reason } : v))
     );
     toast({
         title: `Application ${status}`,
         description: `The farmer's verification status has been updated.`
     });
     setSelectedVerification(null);
+    setShowOnHoldDialog(false);
+    setOnHoldReason('');
   };
 
   const statusCounts = useMemo(() => verifications.reduce((acc, v) => {
@@ -185,6 +201,11 @@ export default function AdminVerificationsPage() {
                         </div>
                      )}
                  </div>
+                 {selectedVerification.reason && (
+                    <div className="md:col-span-2 bg-yellow-50 border-l-4 border-yellow-400 text-yellow-800 p-4">
+                        <p><strong>Reason for '{selectedVerification.status}' status:</strong> {selectedVerification.reason}</p>
+                    </div>
+                 )}
             </div>
           ) : (
              <div className="text-center p-8 text-muted-foreground">
@@ -192,10 +213,10 @@ export default function AdminVerificationsPage() {
              </div>
           )}
           <DialogFooter>
-             <Button variant="outline" onClick={() => handleStatusChange(selectedVerification.id, 'On Hold')}>
+             <Button variant="outline" onClick={() => setShowOnHoldDialog(true)}>
                 <Clock className="mr-2 h-4 w-4" />On Hold
             </Button>
-            <Button variant="destructive" onClick={() => handleStatusChange(selectedVerification.id, 'Rejected')}>
+            <Button variant="destructive" onClick={() => handleStatusChange(selectedVerification.id, 'Rejected', 'Incomplete or invalid documents.')}>
                 <XCircle className="mr-2 h-4 w-4" />Reject
             </Button>
             <Button className="bg-green-600 hover:bg-green-700" onClick={() => handleStatusChange(selectedVerification.id, 'Approved')}>
@@ -204,6 +225,32 @@ export default function AdminVerificationsPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={showOnHoldDialog} onOpenChange={setShowOnHoldDialog}>
+          <AlertDialogContent>
+              <AlertDialogHeader>
+                  <AlertDialogTitle>Place Application On Hold</AlertDialogTitle>
+                  <AlertDialogDescription>
+                      Please provide a reason for placing this application on hold. The farmer will be notified and asked to make corrections.
+                  </AlertDialogDescription>
+              </AlertDialogHeader>
+              <div className="py-4">
+                  <Label htmlFor="on-hold-reason">Reason</Label>
+                  <Textarea 
+                      id="on-hold-reason"
+                      placeholder="e.g., 'ID photo is blurry, please re-upload a clearer image.'"
+                      value={onHoldReason}
+                      onChange={(e) => setOnHoldReason(e.target.value)}
+                  />
+              </div>
+              <AlertDialogFooter>
+                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                  <AlertDialogAction onClick={() => handleStatusChange(selectedVerification.id, 'On Hold', onHoldReason)} disabled={!onHoldReason}>
+                      Confirm
+                  </AlertDialogAction>
+              </AlertDialogFooter>
+          </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
