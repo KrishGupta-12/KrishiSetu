@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import Image from 'next/image';
@@ -133,7 +134,7 @@ export default function BuyerDashboard() {
         }
     }
     fetchMarketData();
-  }, [toast]);
+  }, []);
   
   const savedAddresses = useMemo(() => {
     const addresses = [];
