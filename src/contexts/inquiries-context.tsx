@@ -2,9 +2,9 @@
 'use client';
 
 import React, { createContext, useState, useContext, ReactNode, useEffect } from 'react';
-import { collection, addDoc, updateDoc, onSnapshot, doc, query, where, orderBy, serverTimestamp, Timestamp } from 'firebase/firestore';
+import { collection, addDoc, updateDoc, onSnapshot, doc, query, where, orderBy, serverTimestamp, Timestamp, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import { useAuth } from '@/hooks/use-auth';
+import { useAuth, User } from '@/hooks/use-auth';
 import { updateDoc as updateProduceDoc } from 'firebase/firestore';
 
 export interface OrderCrop {
@@ -88,7 +88,7 @@ export const OrderProvider = ({ children }: { children: ReactNode }) => {
       if (order) {
         for (const crop of order.crops) {
           const produceRef = doc(db, 'produce', crop.produceId);
-          await updateProduceDoc(produceRef, { status: 'sold' });
+          await updateProduceDoc(produceRef, { status: 'reserved' });
         }
       }
     }
