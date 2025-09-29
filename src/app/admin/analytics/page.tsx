@@ -26,7 +26,7 @@ const monthlyData = [
 const chartConfig: ChartConfig = {
   users: { label: "New Users", color: "hsl(var(--chart-1))" },
   listings: { label: "New Listings", color: "hsl(var(--chart-2))" },
-  sales: { label: "Sales (INR)", color: "hsl(var(--chart-3))" },
+  sales: { label: "Sales (Rs.)", color: "hsl(var(--chart-3))" },
 };
 
 const userRolesData = [
@@ -51,7 +51,7 @@ const regionalData = [
 ];
 
 const regionalConfig: ChartConfig = {
-    sales: { label: "Sales (INR)", color: "hsl(var(--chart-1))" },
+    sales: { label: "Sales (Rs.)", color: "hsl(var(--chart-1))" },
     farmers: { label: "Active Farmers", color: "hsl(var(--chart-2))" },
 };
 
@@ -65,7 +65,7 @@ export default function AnalyticsPage() {
                 <CardDescription>Total transaction value this month</CardDescription>
             </CardHeader>
             <CardContent>
-                <p className="text-3xl font-bold">₹1,12,000</p>
+                <p className="text-3xl font-bold">Rs. 1,12,000</p>
                  <p className="text-xs text-muted-foreground">+15.2% from last month</p>
             </CardContent>
         </Card>
@@ -112,7 +112,7 @@ export default function AnalyticsPage() {
               <CartesianGrid vertical={false} />
               <XAxis dataKey="month" tickLine={false} tickMargin={10} axisLine={false} />
               <YAxis yAxisId="left" orientation="left" stroke="hsl(var(--chart-1))" />
-              <YAxis yAxisId="right" orientation="right" stroke="hsl(var(--chart-3))" tickFormatter={(value) => `₹${value/1000}k`} />
+              <YAxis yAxisId="right" orientation="right" stroke="hsl(var(--chart-3))" tickFormatter={(value) => `Rs. ${value/1000}k`} />
               <ChartTooltip content={<ChartTooltipContent />} />
               <Legend />
               <Bar yAxisId="left" dataKey="users" fill="var(--color-users)" radius={4} />
@@ -130,10 +130,10 @@ export default function AnalyticsPage() {
             <CardDescription>Breakdown of all registered users by their role.</CardDescription>
           </CardHeader>
           <CardContent className="flex items-center justify-center">
-            <ChartContainer config={{}} className="h-[250px] w-[250px]">
+            <ChartContainer config={{}} className="h-[250px] w-full">
                 <PieChart>
                     <ChartTooltip content={<ChartTooltipContent hideLabel />} />
-                    <Pie data={userRolesData} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={100} labelLine={false} label={({ cx, cy, midAngle, innerRadius, outerRadius, value, index }) => {
+                    <Pie data={userRolesData} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={80} labelLine={false} label={({ cx, cy, midAngle, innerRadius, outerRadius, value, index }) => {
                         const RADIAN = Math.PI / 180;
                         const radius = 25 + innerRadius + (outerRadius - innerRadius);
                         const x = cx + radius * Math.cos(-midAngle * RADIAN);
@@ -155,10 +155,10 @@ export default function AnalyticsPage() {
              <CardDescription>Active listings distribution across categories.</CardDescription>
           </CardHeader>
           <CardContent className="flex items-center justify-center">
-             <ChartContainer config={{}} className="h-[250px] w-[250px]">
+             <ChartContainer config={{}} className="h-[250px] w-full">
                 <PieChart>
                     <ChartTooltip content={<ChartTooltipContent hideLabel />} />
-                    <Pie data={produceCategoryData} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={60} outerRadius={100}>
+                    <Pie data={produceCategoryData} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={60} outerRadius={80}>
                          {produceCategoryData.map((entry, index) => (
                             <Cell key={`cell-${index}`} fill={entry.fill} />
                         ))}
@@ -179,11 +179,11 @@ export default function AnalyticsPage() {
             <BarChart data={regionalData}>
               <CartesianGrid vertical={false} />
               <XAxis dataKey="state" tickLine={false} tickMargin={10} axisLine={false} />
-              <YAxis yAxisId="left" orientation="left" stroke="hsl(var(--chart-1))" tickFormatter={(value) => `₹${value/1000}k`} />
+              <YAxis yAxisId="left" orientation="left" stroke="hsl(var(--chart-1))" tickFormatter={(value) => `Rs. ${value/1000}k`} />
               <YAxis yAxisId="right" orientation="right" stroke="hsl(var(--chart-2))" />
               <ChartTooltip content={<ChartTooltipContent />} />
               <Legend />
-              <Bar yAxisId="left" dataKey="sales" name="Sales (INR)" fill="var(--color-sales)" radius={4} />
+              <Bar yAxisId="left" dataKey="sales" name="Sales (Rs.)" fill="var(--color-sales)" radius={4} />
               <Bar yAxisId="right" dataKey="farmers" name="Farmers" fill="var(--color-farmers)" radius={4} />
             </BarChart>
           </ChartContainer>

@@ -31,7 +31,7 @@ import {
   ChartTooltipContent,
   type ChartConfig,
 } from "@/components/ui/chart"
-import { Bar, BarChart as RechartsBarChart, CartesianGrid, XAxis } from "recharts"
+import { Bar as BarRechart, BarChart as RechartsBarChart, CartesianGrid, XAxis, YAxis } from "recharts"
 
 
 const chartData = [
@@ -123,12 +123,13 @@ export default function AdminDashboard() {
                   axisLine={false}
                   tickFormatter={(value) => value.slice(0, 3)}
                 />
+                <YAxis />
                 <ChartTooltip
                   cursor={false}
                   content={<ChartTooltipContent indicator="dashed" />}
                 />
-                <Bar dataKey="users" fill="var(--color-users)" radius={4} />
-                <Bar dataKey="listings" fill="var(--color-listings)" radius={4} />
+                <BarRechart dataKey="users" fill="var(--color-users)" radius={4} />
+                <BarRechart dataKey="listings" fill="var(--color-listings)" radius={4} />
               </RechartsBarChart>
             </ChartContainer>
           </CardContent>
