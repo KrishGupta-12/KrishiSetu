@@ -30,10 +30,12 @@ export function RouteGuard({ allowedRoles, children }: RouteGuardProps) {
     );
   }
   
-  if (user.role === 'farmer' && pathname.startsWith('/farmer') && user.status !== 'Verified' && pathname !== '/farmer/verification' && pathname !== '/farmer/profile' && pathname !== '/farmer/dashboard') {
-    // Allow access to verification page for unverified farmers
-     router.replace('/farmer/dashboard');
-     return null;
+  if (user.role === 'farmer' && user.status !== 'Verified' && pathname.startsWith('/farmer')) {
+      const allowedPaths = ['/farmer/verification', '/farmer/profile', '/farmer/dashboard'];
+      if (!allowedPaths.includes(pathname)) {
+          router.replace('/farmer/dashboard');
+          return null;
+      }
   }
 
   if (!allowedRoles.includes(user.role)) {
