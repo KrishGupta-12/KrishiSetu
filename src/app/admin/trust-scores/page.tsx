@@ -147,6 +147,13 @@ export default function TrustScoresPage() {
       return ((scoreData.buyerRatingsAvg / 5) * 20).toFixed(1);
   };
 
+  const getProfileScoreDisplay = (farmer: FarmerWithScore) => {
+      if (farmer.status === 'Verified' || farmer.trustScoreData?.profileVerified) {
+          return '20';
+      }
+      return '0';
+  }
+
   return (
     <Card>
       <CardHeader>
@@ -171,7 +178,7 @@ export default function TrustScoresPage() {
             {farmers.map(farmer => (
               <TableRow key={farmer.id}>
                 <TableCell className="font-medium">{farmer.name}<br/><span className="text-xs text-muted-foreground">{farmer.digitalId}</span></TableCell>
-                <TableCell className="font-semibold text-muted-foreground">{farmer.trustScoreData?.profileVerified ? '20' : '0'}</TableCell>
+                <TableCell className="font-semibold text-muted-foreground">{getProfileScoreDisplay(farmer)}</TableCell>
                 <TableCell className="font-semibold text-muted-foreground">{getRatingScoreDisplay(farmer.trustScoreData)}</TableCell>
                 <TableCell>
                   <Input

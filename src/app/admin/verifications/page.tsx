@@ -91,13 +91,7 @@ export default function AdminVerificationsPage() {
   const initializeTrustScore = async (farmerId: string, authUid: string) => {
     const trustScoreRef = doc(db, 'trustScores', farmerId);
     await setDoc(trustScoreRef, {
-      farmerId: farmerId,
       profileVerified: true,
-      cropHistoryScore: 0,
-      transactionReliability: 30, // Start with full points
-      buyerRatingsAvg: 0,
-      financialBehavior: 0, // Requires integration with payments
-      timelinessScore: 20, // Start with full points
       trustScore: 20, // Initial score for verification
       lastUpdated: Timestamp.now(),
     }, { merge: true });
