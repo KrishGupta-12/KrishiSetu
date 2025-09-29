@@ -2,108 +2,99 @@
 'use client';
 
 import React, { createContext, useState, useContext, ReactNode, useEffect } from 'react';
-import { collection, addDoc, updateDoc, onSnapshot, doc, query, where, orderBy, serverTimestamp } from 'firebase/firestore';
+import { collection, addDoc, updateDoc, onSnapshot, doc, query, where, orderBy, serverTimestamp, Timestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useAuth } from '@/hooks/use-auth';
-import { updateProduce } from '@/hooks/use-produce';
+import { updateDoc as updateProduceDoc } from 'firebase/firestore';
 
-// Define the shape of a single item in an inquiry
-export interface InquiryItem {
-  produceId: string;
-  cropName: string;
-  quantity: string;
-  price: string;
-  farmerName: string;
-  farmerId: string;
-  requestedQuantity: number;
+export interface OrderCrop {
+    cropName: string;
+    quantity: number;
+    unitPrice: number;
+    total: number;
+    produceId: string; // To know which produce doc to update
 }
 
-// Define the shape of an entire inquiry
-export interface Inquiry {
+export interface Order {
   id: string;
-  buyerId: string;
-  buyerName: string;
-  phone: string;
-  deliveryMethod: 'pickup' | 'delivery';
+  buyerId: string; // buyer's digitalId
+  farmerId: string; // farmer's digitalId
+  crops: OrderCrop[];
+  subtotal: number;
+  deliveryCharges: number;
+  platformFee: number;
+  taxAmount: number;
+  totalPayable: number;
+  paymentMode: 'UPI' | 'Card' | 'NetBanking' | 'COD';
+  transactionId?: string;
+  status: 'pending' | 'confirmed' | 'delivered' | 'cancelled';
+  collectionMode: 'SELF PICKUP' | 'HOME DELIVERY';
   deliveryAddress?: string;
-  items: InquiryItem[];
-  farmerIds: string[]; // Added for easier querying
-  status: 'Pending' | 'Accepted' | 'Rejected' | 'Paid';
-  rejectionReason?: string;
-  createdAt: any; // Firestore timestamp
+  createdAt: Timestamp;
 }
 
-// Define the context type
-interface InquiryContextType {
-  inquiries: Inquiry[];
-  addInquiry: (inquiry: Omit<Inquiry, 'id' | 'status' | 'createdAt' | 'farmerIds'>) => Promise<void>;
-  updateInquiryStatus: (inquiryId: string, status: 'Accepted' | 'Rejected' | 'Paid', reason?: string) => Promise<void>;
+interface OrderContextType {
+  orders: Order[];
+  createOrder: (orderData: Omit<Order, 'id' | 'createdAt'>) => Promise<void>;
+  updateOrderStatus: (orderId: string, status: Order['status']) => Promise<void>;
 }
 
-export const InquiryContext = createContext<InquiryContextType | undefined>(undefined);
+export const OrderContext = createContext<OrderContextType | undefined>(undefined);
 
-export const InquiryProvider = ({ children }: { children: ReactNode }) => {
-  const [inquiries, setInquiries] = useState<Inquiry[]>([]);
+export const OrderProvider = ({ children }: { children: ReactNode }) => {
+  const [orders, setOrders] = useState<Order[]>([]);
   const { user } = useAuth();
 
   useEffect(() => {
     if (!user) {
-      setInquiries([]);
+      setOrders([]);
       return;
     };
 
     let q;
     if (user.role === 'admin') {
-        q = query(collection(db, 'inquiries'), orderBy('createdAt', 'desc'));
+        q = query(collection(db, 'orders'), orderBy('createdAt', 'desc'));
     } else if (user.role === 'buyer') {
-        q = query(collection(db, 'inquiries'), where('buyerId', '==', user.id), orderBy('createdAt', 'desc'));
+        q = query(collection(db, 'orders'), where('buyerId', '==', user.digitalId), orderBy('createdAt', 'desc'));
     } else { // farmer
-        q = query(collection(db, 'inquiries'), where('farmerIds', 'array-contains', user.id), orderBy('createdAt', 'desc'));
+        q = query(collection(db, 'orders'), where('farmerId', '==', user.digitalId), orderBy('createdAt', 'desc'));
     }
 
     const unsubscribe = onSnapshot(q, (snapshot) => {
-      const inquiriesData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Inquiry));
-      setInquiries(inquiriesData);
+      const ordersData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Order));
+      setOrders(ordersData);
     }, (error) => {
-        console.error("Firestore (inquiries) snapshot error:", error);
+        console.error("Firestore (orders) snapshot error:", error);
     });
 
     return () => unsubscribe();
   }, [user]);
 
-  const addInquiry = async (inquiry: Omit<Inquiry, 'id' | 'status' | 'createdAt' | 'farmerIds'>) => {
-    const farmerIds = [...new Set(inquiry.items.map(item => item.farmerId))];
-    await addDoc(collection(db, 'inquiries'), {
-        ...inquiry,
-        farmerIds,
-        status: 'Pending',
+  const createOrder = async (orderData: Omit<Order, 'id' | 'createdAt'>) => {
+    await addDoc(collection(db, 'orders'), {
+        ...orderData,
         createdAt: serverTimestamp(),
     });
   };
 
-  const updateInquiryStatus = async (inquiryId: string, status: 'Accepted' | 'Rejected' | 'Paid', reason?: string) => {
-    const inquiryRef = doc(db, 'inquiries', inquiryId);
-    const updateData: any = { status };
-     if (status === 'Rejected') {
-        updateData.rejectionReason = reason;
-    }
+  const updateOrderStatus = async (orderId: string, status: Order['status']) => {
+    const orderRef = doc(db, 'orders', orderId);
+    await updateDoc(orderRef, { status });
 
-    await updateDoc(inquiryRef, updateData);
-
-    if (status === 'Paid') {
-      const inquiry = inquiries.find(inq => inq.id === inquiryId);
-      if (inquiry) {
-        for (const item of inquiry.items) {
-          // This assumes updateProduce is exported and can be called statically
-          await updateProduce(item.produceId, { status: 'Sold' });
+    if (status === 'confirmed') {
+      const order = orders.find(o => o.id === orderId);
+      if (order) {
+        for (const crop of order.crops) {
+          const produceRef = doc(db, 'produce', crop.produceId);
+          await updateProduceDoc(produceRef, { status: 'sold' });
         }
       }
     }
   };
 
   return (
-    <InquiryContext.Provider value={{ inquiries, addInquiry, updateInquiryStatus }}>
+    <OrderContext.Provider value={{ orders, createOrder, updateOrderStatus }}>
       {children}
-    </InquiryContext.Provider>
+    </OrderContext.Provider>
   );
 };

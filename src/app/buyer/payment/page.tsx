@@ -2,58 +2,39 @@
 'use client';
 
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useInquiries } from '@/hooks/use-inquiries';
+import { useOrders } from '@/hooks/use-inquiries';
 import { useToast } from '@/hooks/use-toast';
 import { useEffect, useState, useMemo } from 'react';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { Loader2, CheckCircle, ShieldCheck } from 'lucide-react';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Table, TableBody, TableCell, TableRow } from '@/components/ui/table';
+import { db } from '@/lib/firebase';
+import { doc, updateDoc } from 'firebase/firestore';
 
 export default function PaymentPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const orderId = searchParams.get('orderId');
-  const { inquiries, updateInquiryStatus } = useInquiries();
+  const { orders } = useOrders();
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
   const [paymentSuccess, setPaymentSuccess] = useState(false);
 
-  const inquiry = useMemo(() => {
-    return inquiries.find(inq => inq.id === orderId);
-  }, [inquiries, orderId]);
-
-  const paymentBreakdown = useMemo(() => {
-    if (!inquiry) return null;
-
-    const subtotal = inquiry.items.reduce((acc, item) => {
-        const price = parseFloat(item.price.replace(/Rs.\s?/, '').split('/')[0]);
-        return acc + (price * item.requestedQuantity);
-    }, 0);
-    const deliveryCharges = inquiry.deliveryMethod === 'delivery' ? 150 : 0;
-    const platformFee = subtotal * 0.02; // 2% platform fee
-    const taxes = (subtotal + platformFee) * 0.05; // 5% GST on subtotal + fee
-    const totalPayable = subtotal + deliveryCharges + platformFee + taxes;
-    
-    return {
-        subtotal,
-        deliveryCharges,
-        platformFee,
-        taxes,
-        totalPayable
-    };
-  }, [inquiry]);
+  const order = useMemo(() => {
+    return orders.find(o => o.id === orderId);
+  }, [orders, orderId]);
 
   useEffect(() => {
-    if (!orderId || !inquiry) {
+    if (!orderId || !order) {
       toast({ variant: 'destructive', title: 'Invalid Order', description: 'The order ID is missing or invalid.' });
       router.push('/buyer/my-orders');
-    } else if (inquiry?.status !== 'Accepted') {
+    } else if (order?.status !== 'confirmed') {
       toast({ variant: 'destructive', title: 'Invalid Action', description: 'This order is not awaiting payment.' });
       router.push('/buyer/my-orders');
     }
-  }, [orderId, inquiry, router, toast]);
+  }, [orderId, order, router, toast]);
 
   const handlePayment = async () => {
     setIsLoading(true);
@@ -61,12 +42,27 @@ export default function PaymentPage() {
     await new Promise(resolve => setTimeout(resolve, 3000));
     
     if (orderId) {
-      updateInquiryStatus(orderId, 'Paid');
+      const orderRef = doc(db, 'orders', orderId);
+      const transactionId = `TXN${Date.now()}`;
+      
+      // Update order status and add transaction ID
+      await updateDoc(orderRef, { status: 'delivered', transactionId });
+
+      // Create a payment document
+      // This would typically be a server-side function for security
+      // but is done client-side for demo purposes.
+      // await addDoc(collection(db, 'payments'), {
+      //   orderId: order.id,
+      //   buyerId: order.buyerId,
+      //   farmerId: order.farmerId,
+      //   ...
+      // });
+      
       setIsLoading(false);
       setPaymentSuccess(true);
       toast({
         title: 'Payment Successful!',
-        description: 'Your order has been confirmed.',
+        description: 'Your order has been confirmed and marked for delivery.',
       });
       setTimeout(() => {
           router.push('/buyer/my-orders');
@@ -74,7 +70,7 @@ export default function PaymentPage() {
     }
   };
 
-  if (!inquiry || !paymentBreakdown) {
+  if (!order) {
     return (
         <div className="flex items-center justify-center h-full">
             <Loader2 className="h-8 w-8 animate-spin" />
@@ -107,10 +103,10 @@ export default function PaymentPage() {
           <Separator />
           <div className="space-y-2">
              <h3 className="font-semibold">Items</h3>
-             {inquiry.items.map(item => (
+             {order.crops.map(item => (
                  <div key={item.produceId} className="flex justify-between items-center text-sm">
-                    <span>{item.cropName} ({item.requestedQuantity} x Rs. {parseFloat(item.price.replace(/Rs.\s?/, '').split('/')[0]).toFixed(2)})</span>
-                    <span>Rs. {(parseFloat(item.price.replace(/Rs.\s?/, '').split('/')[0]) * item.requestedQuantity).toFixed(2)}</span>
+                    <span>{item.cropName} ({item.quantity}kg x Rs. {item.unitPrice.toFixed(2)})</span>
+                    <span>Rs. {item.total.toFixed(2)}</span>
                 </div>
             ))}
           </div>
@@ -120,23 +116,23 @@ export default function PaymentPage() {
                 <TableBody>
                     <TableRow>
                         <TableCell className="text-muted-foreground">Subtotal (Crops)</TableCell>
-                        <TableCell className="text-right">Rs. {paymentBreakdown.subtotal.toFixed(2)}</TableCell>
+                        <TableCell className="text-right">Rs. {order.subtotal.toFixed(2)}</TableCell>
                     </TableRow>
                      <TableRow>
                         <TableCell className="text-muted-foreground">Delivery Charges</TableCell>
-                        <TableCell className="text-right">Rs. {paymentBreakdown.deliveryCharges.toFixed(2)}</TableCell>
+                        <TableCell className="text-right">Rs. {order.deliveryCharges.toFixed(2)}</TableCell>
                     </TableRow>
                      <TableRow>
                         <TableCell className="text-muted-foreground">Platform Service Fee (2%)</TableCell>
-                        <TableCell className="text-right">Rs. {paymentBreakdown.platformFee.toFixed(2)}</TableCell>
+                        <TableCell className="text-right">Rs. {order.platformFee.toFixed(2)}</TableCell>
                     </TableRow>
                     <TableRow>
-                        <TableCell className="text-muted-foreground">GST/Taxes (5%)</TableCell>
-                        <TableCell className="text-right">Rs. {paymentBreakdown.taxes.toFixed(2)}</TableCell>
+                        <TableCell className="text-muted-foreground">GST/Taxes</TableCell>
+                        <TableCell className="text-right">Rs. {order.taxAmount.toFixed(2)}</TableCell>
                     </TableRow>
                     <TableRow className="font-bold text-base">
                         <TableCell>Total Payable</TableCell>
-                        <TableCell className="text-right">Rs. {paymentBreakdown.totalPayable.toFixed(2)}</TableCell>
+                        <TableCell className="text-right">Rs. {order.totalPayable.toFixed(2)}</TableCell>
                     </TableRow>
                 </TableBody>
             </Table>
@@ -144,7 +140,7 @@ export default function PaymentPage() {
         <CardFooter className="flex flex-col gap-4">
           <Button onClick={handlePayment} disabled={isLoading} className="w-full">
             {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-            Pay Now - Rs. {paymentBreakdown.totalPayable.toFixed(2)}
+            Pay Now - Rs. {order.totalPayable.toFixed(2)}
           </Button>
           <div className="flex items-center justify-center gap-2 text-xs text-muted-foreground">
             <ShieldCheck className="h-4 w-4 text-green-600" />

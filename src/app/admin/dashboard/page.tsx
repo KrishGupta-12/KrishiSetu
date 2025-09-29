@@ -1,11 +1,10 @@
+
 'use client';
 import Link from 'next/link';
 import {
   Activity,
   Users,
   ShoppingBasket,
-  DollarSign,
-  BarChart,
   UserCheck,
 } from 'lucide-react';
 import { useState, useEffect } from 'react';
@@ -66,7 +65,7 @@ export default function AdminDashboard() {
             setTotalUsers(snapshot.size);
         });
 
-        const verificationsQuery = query(collection(db, 'verifications'), where('status', '==', 'Pending'));
+        const verificationsQuery = query(collection(db, 'farmerVerifications'), where('status', '==', 'pending'));
         const verificationsUnsubscribe = onSnapshot(verificationsQuery, (snapshot) => {
             setPendingVerifications(snapshot.size);
         });

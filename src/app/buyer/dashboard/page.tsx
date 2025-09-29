@@ -6,6 +6,7 @@ import { useState, useMemo, useEffect } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import * as z from 'zod';
+import { useRouter } from 'next/navigation';
 
 import {
   Card,
@@ -49,7 +50,6 @@ import {
   ArrowDown,
   ShoppingCart,
   Search,
-  SlidersHorizontal,
   X,
   Phone,
   ShieldCheck,
@@ -62,34 +62,30 @@ import {
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
-import { useInquiries } from '@/hooks/use-inquiries';
+import { useOrders } from '@/hooks/use-inquiries';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { Separator } from '@/components/ui/separator';
 import { getMarketData } from '@/ai/flows/mandi-price-flow';
 
-const inquiryItemSchema = z.object({
+const cartItemSchema = z.object({
   produceId: z.string(),
   cropName: z.string(),
-  quantity: z.string(),
-  price: z.string(),
-  farmerName: z.string(),
   farmerId: z.string(),
+  unitPrice: z.number(),
+  maxQuantity: z.number(),
   requestedQuantity: z.number().min(1, "Quantity must be at least 1"),
 });
 
-const inquirySchema = z.object({
-  name: z.string().min(2, "Name is required"),
-  phone: z.string().min(10, "A valid phone number is required"),
-  deliveryMethod: z.enum(['pickup', 'delivery']),
+const orderSchema = z.object({
+  deliveryMode: z.enum(['SELF PICKUP', 'HOME DELIVERY']),
   deliveryAddress: z.string().optional(),
-  items: z.array(inquiryItemSchema).min(1, "You must request at least one item."),
+  items: z.array(cartItemSchema).min(1, "Your cart is empty."),
 }).refine(data => {
-    if (data.deliveryMethod === 'delivery') {
+    if (data.deliveryMode === 'HOME DELIVERY') {
         return !!data.deliveryAddress && data.deliveryAddress.length > 10;
     }
     return true;
 }, {
-    message: "A delivery address must be selected.",
+    message: "A delivery address must be selected for home delivery.",
     path: ["deliveryAddress"],
 });
 
@@ -97,9 +93,10 @@ const inquirySchema = z.object({
 export default function BuyerDashboard() {
   const { user } = useAuth() as { user: User };
   const { produceListings } = useProduce();
-  const { addInquiry } = useInquiries();
+  const { createOrder } = useOrders();
+  const router = useRouter();
   const [searchTerm, setSearchTerm] = useState('');
-  const [filters, setFilters] = useState({ cropType: 'all', priceRange: 'all' });
+  const [filters, setFilters] = useState({ cropType: 'all' });
   const [sort, setSort] = useState('newest');
   const [cart, setCart] = useState<Produce[]>([]);
   const { toast } = useToast();
@@ -136,12 +133,10 @@ export default function BuyerDashboard() {
     return addresses;
   }, [user]);
 
-  const form = useForm<z.infer<typeof inquirySchema>>({
-    resolver: zodResolver(inquirySchema),
+  const form = useForm<z.infer<typeof orderSchema>>({
+    resolver: zodResolver(orderSchema),
     defaultValues: {
-      name: user?.name || '',
-      phone: '',
-      deliveryMethod: 'pickup',
+      deliveryMode: 'SELF PICKUP',
       deliveryAddress: user?.primaryAddress?.address || '',
       items: [],
     },
@@ -173,15 +168,14 @@ export default function BuyerDashboard() {
     form.setValue('items', currentItems.filter(item => item.produceId !== produceId));
   }
   
-  const updateCartItemsInForm = (cart: Produce[]) => {
-      const formItems = cart.map(item => ({
+  const updateCartItemsInForm = (cartData: Produce[]) => {
+      const formItems = cartData.map(item => ({
           produceId: item.id,
           cropName: item.cropName,
-          quantity: item.quantity,
-          price: item.price,
-          farmerName: item.farmerName,
           farmerId: item.farmerId,
-          requestedQuantity: 1, // Default to 1
+          unitPrice: item.unitPrice,
+          maxQuantity: item.quantity,
+          requestedQuantity: 1,
       }));
       form.setValue('items', formItems);
   }
@@ -193,29 +187,71 @@ export default function BuyerDashboard() {
       setIsCartOpen(open);
   }
 
-  async function onInquirySubmit(values: z.infer<typeof inquirySchema>) {
+  async function onOrderSubmit(values: z.infer<typeof orderSchema>) {
     if (!user) return;
-
-    await addInquiry({
-      ...values,
-      buyerId: user.id,
-      buyerName: values.name,
-    });
     
-    toast({
-      title: 'Inquiry Sent!',
-      description: "Your request has been sent to the farmers. They will respond shortly.",
+    // Group items by farmer
+    const ordersByFarmer: {[key: string]: any} = {};
+    values.items.forEach(item => {
+        if (!ordersByFarmer[item.farmerId]) {
+            ordersByFarmer[item.farmerId] = {
+                farmerId: item.farmerId,
+                crops: [],
+            };
+        }
+        ordersByFarmer[item.farmerId].crops.push({
+            cropName: item.cropName,
+            quantity: item.requestedQuantity,
+            unitPrice: item.unitPrice,
+            total: item.requestedQuantity * item.unitPrice,
+            produceId: item.produceId,
+        });
     });
 
-    setCart([]);
-    form.reset({
-        name: user?.name || '',
-        phone: '',
-        deliveryMethod: 'pickup',
-        deliveryAddress: user?.primaryAddress?.address || '',
-        items: [],
-    });
-    setIsCartOpen(false);
+    try {
+        // Create a separate order for each farmer
+        for (const farmerId in ordersByFarmer) {
+            const orderData = ordersByFarmer[farmerId];
+            const subtotal = orderData.crops.reduce((acc: number, crop: any) => acc + crop.total, 0);
+            const deliveryCharges = values.deliveryMode === 'HOME DELIVERY' ? 250 : 0;
+            const platformFee = subtotal * 0.02;
+            const taxAmount = (subtotal + platformFee) * 0.05;
+            const totalPayable = subtotal + deliveryCharges + platformFee + taxAmount;
+
+            await createOrder({
+                buyerId: user.digitalId,
+                farmerId: orderData.farmerId,
+                crops: orderData.crops,
+                subtotal,
+                deliveryCharges,
+                platformFee,
+                taxAmount,
+                totalPayable,
+                paymentMode: 'UPI', // Mock payment mode
+                status: 'pending',
+                collectionMode: values.deliveryMode,
+                deliveryAddress: values.deliveryAddress,
+            });
+        }
+        
+        toast({
+        title: 'Order(s) Placed!',
+        description: "Your order requests have been sent to the farmers.",
+        });
+
+        setCart([]);
+        form.reset();
+        setIsCartOpen(false);
+        router.push('/buyer/my-orders');
+
+    } catch (error) {
+        console.error("Order creation failed: ", error);
+        toast({
+            variant: 'destructive',
+            title: 'Order Failed',
+            description: 'Could not place your order. Please try again.',
+        });
+    }
   }
 
 
@@ -223,31 +259,29 @@ export default function BuyerDashboard() {
     let result = produceListings
       .filter(p => p.cropName.toLowerCase().includes(searchTerm.toLowerCase()))
       .filter(p => filters.cropType === 'all' || p.cropName === filters.cropType)
-      .filter(p => p.status === 'Available');
+      .filter(p => p.status === 'available');
       
-    // Sorting logic
     if (sort === 'price-asc') {
-      result.sort((a, b) => parseFloat(a.price.split('/')[0].replace('Rs. ', '')) - parseFloat(b.price.split('/')[0].replace('Rs. ', '')));
+      result.sort((a, b) => a.unitPrice - b.unitPrice);
     } else if (sort === 'price-desc') {
-      result.sort((a, b) => parseFloat(b.price.split('/')[0].replace('Rs. ', '')) - parseFloat(a.price.split('/')[0].replace('Rs. ', '')));
+      result.sort((a, b) => b.unitPrice - a.unitPrice);
     } else {
-        result.sort((a, b) => (b.createdAt?.toMillis() || 0) - (a.createdAt?.toMillis() || 0));
+        result.sort((a, b) => (b.listedAt?.toMillis() || 0) - (a.listedAt?.toMillis() || 0));
     }
 
     return result;
   }, [produceListings, searchTerm, filters, sort]);
 
-  const getPriceDifference = (price: string, cropName: string) => {
-    const itemPrice = parseFloat(price.split('/')[0].replace('Rs. ', ''));
+  const getPriceDifference = (price: number, cropName: string) => {
     const marketPriceInfo = marketData.prices?.find((p: any) => p.commodity === cropName);
     if (!marketPriceInfo) return null;
     const marketPrice = marketPriceInfo.modal_price;
-    const diff = ((itemPrice - marketPrice) / marketPrice) * 100;
+    const diff = ((price - marketPrice) / marketPrice) * 100;
     return diff.toFixed(0);
   };
   
   const uniqueCropTypes = [...new Set(produceListings.map(p => p.cropName))];
-  const watchDeliveryMethod = form.watch('deliveryMethod');
+  const watchDeliveryMode = form.watch('deliveryMode');
   const watchedItems = form.watch('items');
   const formatAddressForDisplay = (addr: Address) => `${addr.recipientName}, ${addr.address}, ${addr.contactPhone}`;
 
@@ -258,28 +292,24 @@ export default function BuyerDashboard() {
         <Dialog open={isCartOpen} onOpenChange={handleOpenCart}>
           <DialogTrigger asChild>
             <Button variant="outline" disabled={cart.length === 0}>
-              <ShoppingCart className="mr-2" /> Smart Cart ({cart.length})
+              <ShoppingCart className="mr-2" /> Cart ({cart.length})
             </Button>
           </DialogTrigger>
           <DialogContent className="max-w-2xl">
             <DialogHeader>
-              <DialogTitle>Smart Inquiry Cart</DialogTitle>
-              <DialogDescription>Review your items, specify quantities, and send a bulk inquiry.</DialogDescription>
+              <DialogTitle>Order Cart</DialogTitle>
+              <DialogDescription>Review your items, specify quantities, and place your order.</DialogDescription>
             </DialogHeader>
             <Form {...form}>
-            <form onSubmit={form.handleSubmit(onInquirySubmit)}>
+            <form onSubmit={form.handleSubmit(onOrderSubmit)}>
                 <div className="max-h-[50vh] overflow-y-auto space-y-4 pr-4">
                   {cart.length > 0 ? form.getValues('items').map((item, index) => {
-                    const originalProduce = cart.find(p => p.id === item.produceId);
-                    // Extract numeric part of quantity string, e.g. "50 kg" -> 50
-                    const maxQty = parseInt(originalProduce?.quantity.match(/\d+/)?.[0] || '1');
-                    
                     return (
                         <div key={item.produceId} className="flex items-center justify-between gap-4 p-2 rounded-lg bg-secondary/30">
                             <div className="flex-grow">
                                 <p className="font-semibold">{item.cropName}</p>
                                 <p className="text-sm text-muted-foreground">
-                                    Available: {item.quantity} from {item.farmerName}
+                                    Available: {item.maxQuantity}kg 
                                 </p>
                                 <div className="flex items-center gap-2 mt-2">
                                      <Button type="button" variant="outline" size="icon" className="h-7 w-7"
@@ -295,16 +325,17 @@ export default function BuyerDashboard() {
                                                 <Input {...field}
                                                     type="number"
                                                     className="w-20 h-8 text-center"
-                                                    onChange={e => field.onChange(Math.min(maxQty, parseInt(e.target.value) || 0))}
+                                                    onChange={e => field.onChange(Math.min(item.maxQuantity, parseInt(e.target.value) || 0))}
                                                 />
                                             </FormControl>
                                         </FormItem>
                                     )}
                                     />
                                     <Button type="button" variant="outline" size="icon" className="h-7 w-7"
-                                        onClick={() => form.setValue(`items.${index}.requestedQuantity`, Math.min(maxQty, item.requestedQuantity + 1))}>
+                                        onClick={() => form.setValue(`items.${index}.requestedQuantity`, Math.min(item.maxQuantity, item.requestedQuantity + 1))}>
                                         <PlusCircle className="h-4 w-4" />
                                     </Button>
+                                    <span className="text-sm text-muted-foreground">kg</span>
                                 </div>
                             </div>
                             <Button variant="ghost" size="icon" onClick={() => removeFromCart(item.produceId)}><X className="h-4 w-4" /></Button>
@@ -314,38 +345,22 @@ export default function BuyerDashboard() {
                 
                  {cart.length > 0 && (
                     <div className="space-y-6 pt-4 border-t">
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <FormField control={form.control} name="name" render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Your Name</FormLabel>
-                                    <FormControl><Input placeholder="Enter your full name" {...field} /></FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                            )}/>
-                            <FormField control={form.control} name="phone" render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Phone Number</FormLabel>
-                                    <FormControl><Input placeholder="Enter your contact number" {...field} /></FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                            )}/>
-                        </div>
-                        <FormField control={form.control} name="deliveryMethod" render={({ field }) => (
+                        <FormField control={form.control} name="deliveryMode" render={({ field }) => (
                             <FormItem>
                                 <FormLabel>Delivery Option</FormLabel>
                                 <RadioGroup onValueChange={field.onChange} defaultValue={field.value} className="flex gap-4 items-center">
                                     <FormItem className="flex items-center space-x-3 space-y-0">
-                                        <FormControl><RadioGroupItem value="pickup" /></FormControl>
+                                        <FormControl><RadioGroupItem value="SELF PICKUP" /></FormControl>
                                         <FormLabel className="font-normal flex items-center gap-2"><Warehouse/> Self Pickup from Farm</FormLabel>
                                     </FormItem>
                                     <FormItem className="flex items-center space-x-3 space-y-0">
-                                        <FormControl><RadioGroupItem value="delivery" /></FormControl>
+                                        <FormControl><RadioGroupItem value="HOME DELIVERY" /></FormControl>
                                         <FormLabel className="font-normal flex items-center gap-2"><Truck/> Home Delivery</FormLabel>
                                     </FormItem>
                                 </RadioGroup>
                             </FormItem>
                         )}/>
-                        {watchDeliveryMethod === 'delivery' && (
+                        {watchDeliveryMode === 'HOME DELIVERY' && (
                              <FormField
                                 control={form.control}
                                 name="deliveryAddress"
@@ -376,7 +391,7 @@ export default function BuyerDashboard() {
                 </div>
                 <DialogFooter className="pt-4 mt-4 border-t">
                     <Button type="submit" disabled={cart.length === 0} className="w-full">
-                        Send Bulk Inquiry ({watchedItems.length} {watchedItems.length === 1 ? 'item' : 'items'})
+                        Place Order ({watchedItems.length} {watchedItems.length === 1 ? 'item' : 'items'})
                     </Button>
                 </DialogFooter>
             </form>
@@ -427,7 +442,7 @@ export default function BuyerDashboard() {
       ) : (
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
         {filteredAndSortedProduce.map((produce) => {
-          const marketPriceDiff = getPriceDifference(produce.price, produce.cropName);
+          const marketPriceDiff = getPriceDifference(produce.unitPrice, produce.cropName);
           const forecast = marketData.prices?.find((p:any) => p.commodity === produce.cropName)?.forecast || 'stable';
 
           return (
@@ -435,53 +450,23 @@ export default function BuyerDashboard() {
               <CardHeader className="p-0">
                 <div className="relative w-full h-48">
                   <Image
-                    src={produce.photoUrl}
+                    src={produce.photoURL}
                     alt={produce.cropName}
                     fill
                     objectFit="cover"
                     className="rounded-t-lg"
-                    data-ai-hint={produce.photoHint}
                   />
-                   {produce.isOrganic && (
-                    <Badge variant="secondary" className="absolute top-2 left-2 bg-green-100 text-green-800 border-green-200">
-                        <Leaf className="mr-1 h-3 w-3" /> Organic
-                    </Badge>
-                  )}
                 </div>
               </CardHeader>
               <CardContent className="p-4 flex-grow space-y-2">
                 <CardTitle className="text-xl">{produce.cropName}</CardTitle>
-                <Dialog>
-                    <DialogTrigger asChild>
-                        <button className="text-sm text-muted-foreground hover:text-primary transition-colors text-left">
-                            Listed by <span className="font-semibold text-foreground">{produce.farmerName}</span>
-                        </button>
-                    </DialogTrigger>
-                    <DialogContent>
-                        <DialogHeader>
-                            <DialogTitle>Farmer Profile</DialogTitle>
-                        </DialogHeader>
-                        <div className="space-y-4">
-                            <p><strong>Name:</strong> {produce.farmerName}</p>
-                            {produce.farmerDigitalId && <div className="flex items-center gap-2"><strong>Digital ID:</strong> <Badge variant="secondary">{produce.farmerDigitalId}</Badge></div>}
-                            {produce.farmerTrustScore && <div className="flex items-center gap-2"><strong>Trust Score:</strong> <div className="flex items-center">{produce.farmerTrustScore} <Star className="h-4 w-4 ml-1 text-yellow-500 fill-yellow-500"/></div></div>}
-                        </div>
-                         <DialogFooter>
-                            <Button onClick={() => handleContact(produce.farmerName)} className="w-full">
-                                <MessageCircle className="mr-2 h-4 w-4" /> Contact Farmer (Mock)
-                            </Button>
-                        </DialogFooter>
-                    </DialogContent>
-                </Dialog>
+                 <p className="text-sm text-muted-foreground">
+                    Listed by <span className="font-semibold text-foreground">{produce.farmerName}</span>
+                </p>
                 
-                <div className="flex items-center gap-2">
-                  {produce.farmerStatus === 'Verified' && <Badge variant="outline" className="border-green-500 text-green-700 flex items-center gap-1"><ShieldCheck className="h-3 w-3" />Verified Farmer</Badge>}
-                  {produce.farmerTrustScore && <Badge variant="secondary" className="flex items-center gap-1">{produce.farmerTrustScore} <Star className="h-3 w-3"/></Badge>}
-                </div>
-
                 <div className="mt-2 flex justify-between items-baseline">
                   <div>
-                    <p className="text-lg font-semibold text-primary">{produce.price}</p>
+                    <p className="text-lg font-semibold text-primary">Rs. {produce.unitPrice}/kg</p>
                      {marketPriceDiff && !loadingMarketData && <p className={`text-xs ${parseFloat(marketPriceDiff) > 0 ? 'text-red-500' : 'text-green-600'}`}>
                         {parseFloat(marketPriceDiff) > 0 ? `+${marketPriceDiff}` : marketPriceDiff}% vs market
                      </p>}
@@ -493,11 +478,11 @@ export default function BuyerDashboard() {
                     {forecast === 'stable' && <span className="font-bold">-</span>}
                   </div>
                 </div>
-                 <p className="text-sm text-muted-foreground pt-1">{produce.quantity}</p>
+                 <p className="text-sm text-muted-foreground pt-1">{produce.quantity}kg available</p>
               </CardContent>
               <CardFooter className="p-4 pt-0">
                 <Button onClick={() => addToCart(produce)} className="w-full bg-accent hover:bg-accent/90 text-accent-foreground">
-                  <ShoppingCart className="mr-2 h-4 w-4" /> Request to Buy
+                  <ShoppingCart className="mr-2 h-4 w-4" /> Add to Cart
                 </Button>
               </CardFooter>
             </Card>

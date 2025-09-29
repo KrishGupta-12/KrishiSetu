@@ -12,51 +12,18 @@ import {
 } from '@/components/ui/table';
 import { Separator } from '@/components/ui/separator';
 import { CheckCircle } from 'lucide-react';
+import { useAuth } from '@/hooks/use-auth';
+import type { Order } from '@/hooks/use-inquiries';
 
-export interface Order {
-  invoiceNumber: string;
-  orderId: string;
-  date: string;
-  buyer: {
-    name: string;
-    id: string;
-    digitalId: string;
-    contact: string;
-    email: string;
-    address: string;
-  };
-  farmer: {
-    name: string;
-    id: string;
-  };
-  items: {
-    id: string;
-    crop: string;
-    quantity: string;
-    requestedQuantity: number;
-    unitPrice: number;
-    total: number;
-  }[];
-  total: number;
-  payment: {
-    mode: string;
-    transactionId: string;
-    status: string;
-  };
-  deliveryDate: string;
-  notes: string;
-}
 
 interface InvoiceProps {
   order: Order;
 }
 
 export function Invoice({ order }: InvoiceProps) {
-    const subtotal = order.items.reduce((acc, item) => acc + item.total, 0);
-    const isDelivery = order.buyer.address !== 'Self-pickup';
-    const deliveryCharges = isDelivery ? 150 : 0;
-    const platformFee = subtotal * 0.02;
-    const taxes = (subtotal + platformFee) * 0.05;
+  const { user } = useAuth();
+  
+  if (!user) return null;
 
   return (
     <div className="p-8 bg-white text-black max-w-4xl mx-auto rounded-lg shadow-lg font-sans">
@@ -65,9 +32,9 @@ export function Invoice({ order }: InvoiceProps) {
         <Logo className="h-10" />
         <div className="text-right">
           <h1 className="text-3xl font-bold text-gray-800">Purchase Invoice</h1>
-          <p className="text-gray-600">Invoice No.: {order.invoiceNumber}</p>
-          <p className="text-gray-600">Date: {new Date(order.date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}</p>
-          <p className="text-gray-600">Order ID: {order.orderId}</p>
+          <p className="text-gray-600">Invoice No.: {order.id.substring(0, 8).toUpperCase()}</p>
+          <p className="text-gray-600">Date: {order.createdAt.toDate().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}</p>
+          <p className="text-gray-600">Order ID: {order.id}</p>
         </div>
       </div>
 
@@ -77,17 +44,15 @@ export function Invoice({ order }: InvoiceProps) {
       <div className="grid grid-cols-2 gap-8 mb-8 text-sm">
         <div>
           <h2 className="font-bold text-gray-700 mb-2">Buyer Details</h2>
-          <p><strong>{order.buyer.name}</strong></p>
-          <p className="text-gray-600">Buyer ID: {order.buyer.digitalId}</p>
-          <p className="text-gray-600">Contact: {order.buyer.contact}</p>
-          <p className="text-gray-600">Email: {order.buyer.email}</p>
+          <p><strong>{user.name}</strong></p>
+          <p className="text-gray-600">Buyer ID: {user.digitalId}</p>
+          <p className="text-gray-600">Email: {user.email}</p>
           <p className="text-gray-600 mt-2"><strong>Delivery Address:</strong></p>
-          <p className="text-gray-600">{order.buyer.address}</p>
+          <p className="text-gray-600">{order.deliveryAddress || order.collectionMode}</p>
         </div>
         <div>
           <h2 className="font-bold text-gray-700 mb-2">Farmer Details</h2>
-          <p><strong>{order.farmer.name}</strong></p>
-          <p className="text-gray-600">Farmer ID: {order.farmer.id}</p>
+          <p><strong>Farmer ID: {order.farmerId}</strong></p>
         </div>
       </div>
 
@@ -99,17 +64,17 @@ export function Invoice({ order }: InvoiceProps) {
             <TableRow className="bg-gray-100">
               <TableHead className="w-[50px]">Item No.</TableHead>
               <TableHead>Crop/Product</TableHead>
-              <TableHead>Quantity</TableHead>
+              <TableHead>Quantity (kg)</TableHead>
               <TableHead className="text-right">Unit Price (Rs.)</TableHead>
               <TableHead className="text-right">Total (Rs.)</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {order.items.map((item, index) => (
-              <TableRow key={item.id}>
+            {order.crops.map((item, index) => (
+              <TableRow key={item.produceId}>
                 <TableCell>{index + 1}</TableCell>
-                <TableCell>{item.crop}</TableCell>
-                <TableCell>{item.requestedQuantity} ({item.quantity.split(" ")[1]})</TableCell>
+                <TableCell>{item.cropName}</TableCell>
+                <TableCell>{item.quantity}</TableCell>
                 <TableCell className="text-right">{item.unitPrice.toFixed(2)}</TableCell>
                 <TableCell className="text-right">{item.total.toFixed(2)}</TableCell>
               </TableRow>
@@ -125,23 +90,23 @@ export function Invoice({ order }: InvoiceProps) {
                 <TableBody>
                     <TableRow>
                         <TableCell className="text-gray-600">Subtotal (Crops)</TableCell>
-                        <TableCell className="text-right font-medium">Rs. {subtotal.toFixed(2)}</TableCell>
+                        <TableCell className="text-right font-medium">Rs. {order.subtotal.toFixed(2)}</TableCell>
                     </TableRow>
                      <TableRow>
                         <TableCell className="text-gray-600">Delivery Charges</TableCell>
-                        <TableCell className="text-right font-medium">Rs. {deliveryCharges.toFixed(2)}</TableCell>
+                        <TableCell className="text-right font-medium">Rs. {order.deliveryCharges.toFixed(2)}</TableCell>
                     </TableRow>
                      <TableRow>
                         <TableCell className="text-gray-600">Platform Service Fee (2%)</TableCell>
-                        <TableCell className="text-right font-medium">Rs. {platformFee.toFixed(2)}</TableCell>
+                        <TableCell className="text-right font-medium">Rs. {order.platformFee.toFixed(2)}</TableCell>
                     </TableRow>
                     <TableRow>
-                        <TableCell className="text-gray-600">GST/Taxes (5%)</TableCell>
-                        <TableCell className="text-right font-medium">Rs. {taxes.toFixed(2)}</TableCell>
+                        <TableCell className="text-gray-600">GST/Taxes</TableCell>
+                        <TableCell className="text-right font-medium">Rs. {order.taxAmount.toFixed(2)}</TableCell>
                     </TableRow>
                     <TableRow className="font-bold text-base bg-gray-50">
-                        <TableCell>Total Payable</TableCell>
-                        <TableCell className="text-right">Rs. {order.total.toFixed(2)}</TableCell>
+                        <TableCell>Total Paid</TableCell>
+                        <TableCell className="text-right">Rs. {order.totalPayable.toFixed(2)}</TableCell>
                     </TableRow>
                 </TableBody>
             </Table>
@@ -154,19 +119,18 @@ export function Invoice({ order }: InvoiceProps) {
       <div className="grid grid-cols-2 gap-8 text-sm">
         <div>
            <h2 className="font-bold text-gray-700 mb-2">Payment Details</h2>
-           <p className="text-gray-600"><strong>Payment Mode:</strong> {order.payment.mode}</p>
-           <p className="text-gray-600"><strong>Transaction ID:</strong> {order.payment.transactionId}</p>
+           <p className="text-gray-600"><strong>Payment Mode:</strong> {order.paymentMode}</p>
+           <p className="text-gray-600"><strong>Transaction ID:</strong> {order.transactionId}</p>
            <div className="flex items-center gap-2 mt-1">
                 <strong>Status:</strong>
                 <span className="flex items-center gap-1 text-green-600 font-semibold">
-                    <CheckCircle className="h-4 w-4"/> {order.payment.status}
+                    <CheckCircle className="h-4 w-4"/> Paid
                 </span>
            </div>
         </div>
         <div>
             <h2 className="font-bold text-gray-700 mb-2">Delivery Details</h2>
-            <p className="text-gray-600"><strong>Expected Delivery:</strong> {new Date(order.deliveryDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}</p>
-            <p className="text-gray-600 mt-2"><strong>Notes:</strong> {order.notes}</p>
+            <p className="text-gray-600"><strong>Status:</strong> <span className="capitalize">{order.status}</span></p>
         </div>
       </div>
 

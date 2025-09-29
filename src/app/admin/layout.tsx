@@ -1,3 +1,4 @@
+
 'use client';
 
 import {
@@ -26,8 +27,8 @@ export default function AdminLayout({
 
   useEffect(() => {
     const verificationsQuery = query(
-      collection(db, 'verifications'),
-      where('status', '==', 'Pending')
+      collection(db, 'farmerVerifications'),
+      where('status', '==', 'pending')
     );
 
     const unsubscribe = onSnapshot(verificationsQuery, (snapshot) => {

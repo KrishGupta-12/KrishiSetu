@@ -13,12 +13,9 @@ import {
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
   signOut,
-  type User as FirebaseUser,
 } from 'firebase/auth';
-import { doc, setDoc, getDoc, updateDoc, onSnapshot, serverTimestamp } from 'firebase/firestore';
+import { doc, setDoc, onSnapshot, updateDoc } from 'firebase/firestore';
 import { auth, db } from '@/lib/firebase';
-import { useToast } from '@/hooks/use-toast';
-
 
 export type UserRole = 'admin' | 'farmer' | 'buyer';
 export type UserStatus = 'Active' | 'Verified' | 'Pending' | 'Rejected' | 'Inactive' | 'On Hold';
@@ -30,19 +27,18 @@ export interface Address {
     address: string;
 }
 
-// This will be our app's user object, which can be extended with more fields
 export interface User {
-  id: string;
+  id: string; // Firebase Auth UID
   email: string;
+  name: string;
   role: UserRole;
-  name?: string;
-  digitalId?: string;
+  digitalId: string;
   status?: UserStatus;
-  reason?: string;
+  reason?: string; // Reason for rejection/hold
+  // Buyer specific
+  buyerType?: BuyerType;
   primaryAddress?: Address;
   additionalAddresses?: Address[];
-  buyerType?: BuyerType;
-  trustScore?: number;
 }
 
 interface AuthContextType {
@@ -52,7 +48,7 @@ interface AuthContextType {
   signup: (name: string, email: string, pass: string, role: UserRole, buyerType?: BuyerType) => Promise<void>;
   logout: () => void;
   updateUserStatus: (userId: string, status: UserStatus, reason?: string) => Promise<void>;
-  updateUserProfile: (data: Partial<User>) => Promise<void>;
+  updateUserProfile: (userId: string, data: Partial<User>) => Promise<void>;
 }
 
 export const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -61,7 +57,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const router = useRouter();
-  const { toast } = useToast();
 
   useEffect(() => {
     const unsubscribeAuth = onAuthStateChanged(auth, (firebaseUser) => {
@@ -77,7 +72,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } else {
         setUser(null);
         setLoading(false);
-        router.push('/login');
+        if (typeof window !== 'undefined') {
+          router.push('/login');
+        }
       }
     });
 
@@ -92,15 +89,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const userCredential = await createUserWithEmailAndPassword(auth, email, pass);
       const fbUser = userCredential.user;
       
-      const digitalId = `${role.slice(0,1).toUpperCase()}-${fbUser.uid.slice(0,6).toUpperCase()}`;
+      const year = new Date().getFullYear();
+      const randomNum = Math.floor(1000 + Math.random() * 9000);
+      const rolePrefix = role === 'farmer' ? 'F' : 'B';
+      const digitalId = `KRISHI-${rolePrefix}-${year}-${randomNum}`;
 
       const newUser: Omit<User, 'id'> = {
           email: fbUser.email!,
           name,
           role,
-          status: role === 'farmer' ? 'Pending' : 'Active',
           digitalId,
-          trustScore: role === 'farmer' ? 20 : undefined, // Start with base score
+          status: role === 'farmer' ? 'Pending' : 'Active',
           ...(role === 'buyer' && { buyerType: buyerType || 'individual' })
       }
       await setDoc(doc(db, "users", fbUser.uid), newUser);
@@ -119,11 +118,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await updateDoc(userDocRef, updateData);
   };
   
-  const updateUserProfile = async (data: Partial<User>) => {
-    if (user) {
-        const userDocRef = doc(db, 'users', user.id);
-        await updateDoc(userDocRef, data);
-    }
+  const updateUserProfile = async (userId: string, data: Partial<User>) => {
+    const userDocRef = doc(db, 'users', userId);
+    await updateDoc(userDocRef, data);
   }
 
   return (

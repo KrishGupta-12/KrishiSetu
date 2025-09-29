@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -39,26 +38,28 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
-import { MoreHorizontal, Pencil, Trash2, Leaf } from 'lucide-react';
+import { MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Checkbox } from '@/components/ui/checkbox';
 
 const produceSchema = z.object({
   cropName: z.string().min(1, 'Please select a crop.'),
-  quantity: z.string().min(1, 'Quantity is required.'),
-  price: z.string().min(1, 'Price is required.'),
-  isOrganic: z.boolean().default(false),
+  quantity: z.coerce.number().min(1, 'Quantity must be at least 1.'),
+  unitPrice: z.coerce.number().min(1, 'Price must be greater than 0.'),
+  location: z.string().min(2, 'Location is required'),
+  expiryDate: z.string().optional(),
 });
 
 const availableCrops = [
-  { name: 'Tomatoes', imageId: 'produce-1', marketPrice: 'Rs. 22/kg' },
-  { name: 'Corn', imageId: 'produce-2', marketPrice: 'Rs. 8/cob' },
-  { name: 'Wheat', imageId: 'produce-3', marketPrice: 'Rs. 18/kg' },
+  { name: 'Tomatoes', imageId: 'produce-1' },
+  { name: 'Corn', imageId: 'produce-2' },
+  { name: 'Wheat', imageId: 'produce-3' },
+  { name: 'Onions', imageId: 'produce-1' },
+  { name: 'Sugarcane', imageId: 'produce-2' },
 ];
 
 export default function ProducePage() {
@@ -71,9 +72,10 @@ export default function ProducePage() {
     resolver: zodResolver(produceSchema),
     defaultValues: {
       cropName: '',
-      quantity: '',
-      price: '',
-      isOrganic: false,
+      quantity: 0,
+      unitPrice: 0,
+      location: '',
+      expiryDate: '',
     },
   });
 
@@ -83,20 +85,14 @@ export default function ProducePage() {
     const selectedCrop = availableCrops.find(c => c.name === values.cropName);
     const photo = PlaceHolderImages.find(p => p.id === selectedCrop?.imageId);
 
-    const produceData: Omit<Produce, 'id' | 'createdAt'> = {
-      farmerId: user.id,
-      farmerName: user.name || 'Demo Farmer',
-      cropName: values.cropName,
-      quantity: values.quantity,
-      price: values.price,
-      isOrganic: values.isOrganic,
-      photoUrl: photo?.imageUrl || '',
-      photoHint: photo?.imageHint || '',
-      status: 'Available',
-      // Embed farmer details for efficient querying on buyer side
-      farmerStatus: user.status,
-      farmerTrustScore: user.trustScore,
-      farmerDigitalId: user.digitalId,
+    const produceData = {
+        cropName: values.cropName,
+        quantity: values.quantity,
+        unitPrice: values.unitPrice,
+        location: values.location,
+        expiryDate: values.expiryDate,
+        photoURL: photo?.imageUrl || 'https://picsum.photos/seed/placeholder/400/300',
+        status: 'available' as const,
     };
     
     if (editingId) {
@@ -104,24 +100,39 @@ export default function ProducePage() {
       toast({ title: 'Listing Updated', description: `${values.cropName} has been updated.` });
       setEditingId(null);
     } else {
-      await addProduce(produceData);
+      await addProduce(produceData, user);
       toast({ title: 'Listing Added', description: `${values.cropName} has been added.` });
     }
     
-    form.reset();
+    form.reset({
+      cropName: '',
+      quantity: 0,
+      unitPrice: 0,
+      location: '',
+      expiryDate: '',
+    });
   }
 
   const handleEdit = (listing: Produce) => {
     setEditingId(listing.id);
-    form.setValue('cropName', listing.cropName);
-    form.setValue('quantity', listing.quantity);
-    form.setValue('price', listing.price);
-    form.setValue('isOrganic', !!listing.isOrganic);
+    form.reset({
+        cropName: listing.cropName,
+        quantity: listing.quantity,
+        unitPrice: listing.unitPrice,
+        location: listing.location,
+        expiryDate: listing.expiryDate || '',
+    });
   };
   
   const handleCancelEdit = () => {
     setEditingId(null);
-    form.reset();
+    form.reset({
+      cropName: '',
+      quantity: 0,
+      unitPrice: 0,
+      location: '',
+      expiryDate: '',
+    });
   }
 
   const handleDelete = async (id: string) => {
@@ -129,7 +140,7 @@ export default function ProducePage() {
     toast({ variant: 'destructive', title: 'Listing Removed', description: 'The produce listing has been removed.' });
   }
 
-  const farmerListings = produceListings.filter(p => p.farmerId === user?.id);
+  const farmerListings = produceListings.filter(p => p.farmerId === user?.digitalId);
 
   return (
     <div className="space-y-6">
@@ -178,9 +189,9 @@ export default function ProducePage() {
                     name="quantity"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Quantity</FormLabel>
+                        <FormLabel>Quantity (in kg)</FormLabel>
                         <FormControl>
-                          <Input placeholder="e.g., 50 kg" {...field} />
+                          <Input type="number" placeholder="e.g., 50" {...field} />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -188,38 +199,40 @@ export default function ProducePage() {
                   />
                   <FormField
                     control={form.control}
-                    name="price"
+                    name="unitPrice"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Price</FormLabel>
+                        <FormLabel>Unit Price (Rs. per kg)</FormLabel>
                         <FormControl>
-                          <Input placeholder="e.g., Rs. 25/kg" {...field} />
+                          <Input type="number" placeholder="e.g., 25" {...field} />
                         </FormControl>
                         <FormMessage />
-                         {form.watch('cropName') && (
-                            <p className="text-xs text-muted-foreground">
-                                Market price: {availableCrops.find(c => c.name === form.watch('cropName'))?.marketPrice}
-                            </p>
-                         )}
                       </FormItem>
                     )}
                   />
-                  <FormField
+                   <FormField
                     control={form.control}
-                    name="isOrganic"
+                    name="location"
                     render={({ field }) => (
-                      <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md border p-4">
+                      <FormItem>
+                        <FormLabel>Location</FormLabel>
                         <FormControl>
-                          <Checkbox
-                            checked={field.value}
-                            onCheckedChange={field.onChange}
-                          />
+                          <Input placeholder="e.g., Punjab" {...field} />
                         </FormControl>
-                        <div className="space-y-1 leading-none">
-                          <FormLabel>
-                            Mark as Organic (Certified)
-                          </FormLabel>
-                        </div>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                   <FormField
+                    control={form.control}
+                    name="expiryDate"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Expiry Date (Optional)</FormLabel>
+                        <FormControl>
+                          <Input type="date" {...field} />
+                        </FormControl>
+                        <FormMessage />
                       </FormItem>
                     )}
                   />
@@ -253,23 +266,16 @@ export default function ProducePage() {
                     farmerListings.map(listing => (
                       <TableRow key={listing.id}>
                         <TableCell className="font-medium flex items-center gap-2">
-                           <Image src={listing.photoUrl} alt={listing.cropName} width={40} height={40} className="rounded-md" data-ai-hint={listing.photoHint} />
-                           <div>
-                            {listing.cropName}
-                            {listing.isOrganic && (
-                                <Badge variant="secondary" className="ml-2 bg-green-100 text-green-800 border-green-200">
-                                    <Leaf className="mr-1 h-3 w-3" /> Organic
-                                </Badge>
-                            )}
-                           </div>
+                           <Image src={listing.photoURL} alt={listing.cropName} width={40} height={40} className="rounded-md" />
+                           <div>{listing.cropName}</div>
                         </TableCell>
-                        <TableCell>{listing.quantity}</TableCell>
-                        <TableCell>{listing.price}</TableCell>
+                        <TableCell>{listing.quantity} kg</TableCell>
+                        <TableCell>Rs. {listing.unitPrice}/kg</TableCell>
                         <TableCell>
                            <Badge variant={
-                             listing.status === 'Available' ? 'outline' : 
-                             listing.status === 'Sold' ? 'destructive' : 'secondary'
-                           }>{listing.status}</Badge>
+                             listing.status === 'available' ? 'outline' : 
+                             listing.status === 'sold' ? 'destructive' : 'secondary'
+                           } className="capitalize">{listing.status}</Badge>
                         </TableCell>
                         <TableCell className="text-right">
                           <DropdownMenu>

@@ -1,16 +1,14 @@
+
 'use client';
-
 import { useContext } from 'react';
-import { InquiryContext, useInquiries as useInquiriesContext } from '@/contexts/inquiries-context';
+import { OrderContext } from '@/contexts/inquiries-context';
 
-export const useInquiries = () => {
-    const context = useContext(InquiryContext);
+export const useOrders = () => {
+    const context = useContext(OrderContext);
     if (!context) {
-        throw new Error('useInquiries must be used within an InquiryProvider');
+        throw new Error('useOrders must be used within an OrderProvider');
     }
     return context;
 }
 
-export type { Inquiry, InquiryItem } from '@/contexts/inquiries-context';
-
-    
+export type { Order, OrderCrop } from '@/contexts/inquiries-context';

@@ -25,13 +25,11 @@ import {
   DialogTitle,
   DialogDescription,
   DialogFooter,
-  DialogTrigger,
 } from '@/components/ui/dialog';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Label } from '@/components/ui/label';
 import { PlusCircle, Trash2, Edit } from 'lucide-react';
-import { Separator } from '@/components/ui/separator';
 
 const addressSchema = z.object({
   recipientName: z.string().min(2, 'Recipient name is required.'),
@@ -42,12 +40,12 @@ const addressSchema = z.object({
 const profileSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters.'),
   buyerType: z.enum(['individual', 'institutional']),
-  primaryAddress: addressSchema,
+  primaryAddress: addressSchema.optional(),
   additionalAddresses: z.array(addressSchema).max(5, 'You can add up to 5 additional addresses.'),
 });
 
 export default function BuyerProfilePage() {
-  const { user, updateUserProfile } = useAuth() as { user: User, updateUserProfile: (data: Partial<User>) => void };
+  const { user, updateUserProfile } = useAuth() as { user: User, updateUserProfile: (userId: string, data: Partial<User>) => void };
   const { toast } = useToast();
   const [isAddressDialogOpen, setIsAddressDialogOpen] = useState(false);
   const [editingAddressIndex, setEditingAddressIndex] = useState<number | null>(null);
@@ -57,7 +55,7 @@ export default function BuyerProfilePage() {
     defaultValues: {
       name: user?.name || '',
       buyerType: user?.buyerType || 'individual',
-      primaryAddress: user?.primaryAddress || { recipientName: '', contactPhone: '', address: '' },
+      primaryAddress: user?.primaryAddress,
       additionalAddresses: user?.additionalAddresses || [],
     },
   });
@@ -72,7 +70,8 @@ export default function BuyerProfilePage() {
   });
 
   function onProfileSubmit(values: z.infer<typeof profileSchema>) {
-    updateUserProfile({
+    if (!user) return;
+    updateUserProfile(user.id, {
         name: values.name,
         buyerType: values.buyerType,
         primaryAddress: values.primaryAddress,

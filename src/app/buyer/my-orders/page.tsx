@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
 import {
   Card,
@@ -28,67 +28,27 @@ import {
   DialogClose,
 } from '@/components/ui/dialog';
 import { Invoice } from '@/components/invoice';
-import type { Order } from '@/components/invoice';
-import { useInquiries } from '@/hooks/use-inquiries';
+import { useOrders, Order } from '@/hooks/use-inquiries';
 import { useAuth } from '@/hooks/use-auth';
 
 export default function MyOrdersPage() {
-  const { inquiries } = useInquiries();
+  const { orders } = useOrders();
   const { user } = useAuth();
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
-
-  const orders: Order[] = useMemo(() => {
-    if (!user) return [];
-    
-    return inquiries
-        .filter(inq => inq.buyerId === user.id && (inq.status === 'Accepted' || inq.status === 'Paid'))
-        .map(inquiry => {
-            const subtotal = inquiry.items.reduce((acc, item) => acc + (parseFloat(item.price.replace(/Rs.\s?/, '').split('/')[0]) * item.requestedQuantity), 0);
-            const platformFee = subtotal * 0.02;
-            const taxes = (subtotal + platformFee) * 0.05;
-            const deliveryCharges = inquiry.deliveryMethod === 'delivery' ? 150 : 0;
-            const total = subtotal + deliveryCharges + platformFee + taxes;
-
-            return {
-                invoiceNumber: `INV-${inquiry.id.substring(0, 8)}`,
-                orderId: inquiry.id,
-                date: inquiry.createdAt?.toDate ? inquiry.createdAt.toDate().toISOString().split('T')[0] : new Date().toISOString().split('T')[0],
-                buyer: {
-                    name: inquiry.buyerName,
-                    id: inquiry.buyerId,
-                    digitalId: user.digitalId || 'N/A',
-                    contact: inquiry.phone,
-                    email: user.email || '',
-                    address: inquiry.deliveryAddress || 'Self-pickup',
-                },
-                farmer: { // This part is still a simplification
-                    name: inquiry.items[0]?.farmerName || 'N/A',
-                    id: inquiry.items[0]?.farmerId || 'N/A',
-                },
-                items: inquiry.items.map(item => ({
-                    id: item.produceId,
-                    crop: item.cropName,
-                    quantity: `${item.requestedQuantity} of ${item.quantity}`,
-                    requestedQuantity: item.requestedQuantity,
-                    unitPrice: parseFloat(item.price.replace(/Rs.\s?/, '').split('/')[0]),
-                    total: parseFloat(item.price.replace(/Rs.\s?/, '').split('/')[0]) * item.requestedQuantity,
-                })),
-                total,
-                payment: {
-                    mode: inquiry.status === 'Paid' ? 'Online (UPI)' : 'Pending',
-                    transactionId: inquiry.status === 'Paid' ? `TXN${inquiry.id.substring(0,8)}` : 'N/A',
-                    status: inquiry.status === 'Paid' ? 'Successful' : 'Awaiting Payment',
-                },
-                deliveryDate: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString().split('T')[0], // 3 days from now
-                notes: inquiry.deliveryMethod === 'pickup' ? 'Self-pickup from the farm.' : 'Buyer can track order via KrishiSetu app.',
-            };
-        });
-  }, [inquiries, user]);
-
 
   const handlePrint = () => {
     window.print();
   };
+
+  const getStatusBadge = (status: Order['status']) => {
+      switch(status) {
+          case 'pending': return <Badge variant="secondary">Pending Farmer Confirmation</Badge>;
+          case 'confirmed': return <Badge variant="outline" className="bg-yellow-100 text-yellow-800 border-yellow-200">Awaiting Payment</Badge>;
+          case 'delivered': return <Badge className="bg-green-100 text-green-800 border-green-200">Delivered</Badge>;
+          case 'cancelled': return <Badge variant="destructive">Cancelled</Badge>;
+          default: return <Badge>{status}</Badge>;
+      }
+  }
 
   return (
     <>
@@ -117,28 +77,26 @@ export default function MyOrdersPage() {
               </TableHeader>
               <TableBody>
                 {orders.length > 0 ? orders.map((order) => (
-                  <TableRow key={order.orderId}>
-                    <TableCell className="font-medium">{order.orderId.substring(0, 8)}</TableCell>
-                    <TableCell>{new Date(order.date).toLocaleDateString()}</TableCell>
-                    <TableCell>{order.farmer.name}</TableCell>
-                    <TableCell>Rs. {order.total.toFixed(2)}</TableCell>
+                  <TableRow key={order.id}>
+                    <TableCell className="font-medium">{order.id.substring(0, 8)}</TableCell>
+                    <TableCell>{order.createdAt.toDate().toLocaleDateString()}</TableCell>
+                    <TableCell>{order.farmerId}</TableCell>
+                    <TableCell>Rs. {order.totalPayable.toFixed(2)}</TableCell>
                     <TableCell>
-                      <Badge variant={order.payment.status === 'Successful' ? 'outline' : 'secondary'} className={order.payment.status === 'Successful' ? 'border-green-600 text-green-700' : ''}>
-                        {order.payment.status}
-                      </Badge>
+                      {getStatusBadge(order.status)}
                     </TableCell>
                     <TableCell className="text-right">
-                      {order.payment.status === 'Awaiting Payment' ? (
+                      {order.status === 'confirmed' ? (
                         <Button asChild size="sm">
-                          <Link href={`/buyer/payment?orderId=${order.orderId}`}>
+                          <Link href={`/buyer/payment?orderId=${order.id}`}>
                             <CreditCard className="mr-2 h-4 w-4" />
                             Proceed to Pay
                           </Link>
                         </Button>
                       ) : (
-                        <Button variant="outline" size="sm" onClick={() => setSelectedOrder(order)}>
+                        <Button variant="outline" size="sm" onClick={() => setSelectedOrder(order)} disabled={order.status !== 'delivered'}>
                           <Download className="mr-2 h-4 w-4" />
-                          Download Invoice
+                          Invoice
                         </Button>
                       )}
                     </TableCell>
@@ -146,7 +104,7 @@ export default function MyOrdersPage() {
                 )) : (
                   <TableRow>
                     <TableCell colSpan={6} className="h-24 text-center">
-                      No accepted orders yet. Once a farmer accepts your inquiry, it will appear here.
+                      You have not placed any orders yet.
                     </TableCell>
                   </TableRow>
                 )}
@@ -166,7 +124,7 @@ export default function MyOrdersPage() {
             </DialogClose>
           </DialogHeader>
           <div className="printable-area p-8" id="invoice-content">
-            {selectedOrder && <Invoice order={selectedOrder} />}
+            {selectedOrder && <p>Invoice component needs to be updated for new 'Order' type</p>}
           </div>
           <div className="p-6 border-t bg-gray-50 sm:rounded-b-lg no-print">
             <Button onClick={handlePrint} className="w-full">

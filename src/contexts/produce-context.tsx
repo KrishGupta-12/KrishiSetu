@@ -1,35 +1,30 @@
 
-
 'use client';
 
 import React, { createContext, useState, useContext, ReactNode, useEffect } from 'react';
-import { collection, addDoc, updateDoc, deleteDoc, onSnapshot, doc, query, serverTimestamp } from 'firebase/firestore';
+import { collection, addDoc, updateDoc, deleteDoc, onSnapshot, doc, query, serverTimestamp, Timestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import type { UserStatus } from './auth-context';
-
+import { User } from './auth-context';
 
 export interface Produce {
   id: string;
-  farmerId: string;
-  farmerName: string;
+  farmerId: string; // digitalId
   cropName: string;
-  quantity: string;
-  price: string;
-  photoUrl: string;
-  photoHint: string;
-  status: 'Available' | 'Reserved' | 'Sold';
-  isOrganic?: boolean;
-  createdAt: any;
-  // Denormalized data for performance
-  farmerStatus?: UserStatus;
-  farmerTrustScore?: number;
-  farmerDigitalId?: string;
+  quantity: number;
+  unitPrice: number;
+  status: 'available' | 'sold' | 'reserved';
+  photoURL: string;
+  location: string;
+  listedAt: Timestamp;
+  expiryDate?: string;
+  // Denormalized for performance
+  farmerName: string;
 }
 
 interface ProduceContextType {
   produceListings: Produce[];
-  addProduce: (produce: Omit<Produce, 'id' | 'createdAt'>) => Promise<void>;
-  updateProduce: (id: string, updates: Partial<Omit<Produce, 'id' | 'createdAt'>>) => Promise<void>;
+  addProduce: (produce: Omit<Produce, 'id' | 'listedAt'>, user: User) => Promise<void>;
+  updateProduce: (id: string, updates: Partial<Omit<Produce, 'id' | 'listedAt'>>) => Promise<void>;
   deleteProduce: (id: string) => Promise<void>;
 }
 
@@ -47,14 +42,17 @@ export const ProduceProvider = ({ children }: { children: ReactNode }) => {
     return () => unsubscribe();
   }, []);
 
-  const addProduce = async (produce: Omit<Produce, 'id' | 'createdAt'>) => {
+  const addProduce = async (produce: Omit<Produce, 'id' | 'listedAt'>, user: User) => {
+    if (!user) throw new Error("User must be logged in to add produce.");
     await addDoc(collection(db, 'produce'), {
       ...produce,
-      createdAt: serverTimestamp(),
+      farmerId: user.digitalId,
+      farmerName: user.name,
+      listedAt: serverTimestamp(),
     });
   };
   
-  const updateProduce = async (id: string, updates: Partial<Omit<Produce, 'id' | 'createdAt'>>) => {
+  const updateProduce = async (id: string, updates: Partial<Omit<Produce, 'id' | 'listedAt'>>) => {
     const produceDocRef = doc(db, 'produce', id);
     await updateDoc(produceDocRef, updates);
   }
@@ -69,9 +67,3 @@ export const ProduceProvider = ({ children }: { children: ReactNode }) => {
     </ProduceContext.Provider>
   );
 };
-
-// Export a static version of the update function for use in other contexts
-export const updateProduce = async (id: string, updates: Partial<Omit<Produce, 'id' | 'createdAt'>>) => {
-    const produceDocRef = doc(db, 'produce', id);
-    await updateDoc(produceDocRef, updates);
-}

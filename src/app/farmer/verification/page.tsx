@@ -1,3 +1,4 @@
+
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -11,31 +12,27 @@ import { Button } from '@/components/ui/button';
 import {
   Form,
   FormControl,
-  FormDescription,
   FormField,
   FormItem,
   FormLabel,
   FormMessage,
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Upload, Camera, Loader2 } from 'lucide-react';
-import { PlaceHolderImages } from '@/lib/placeholder-images';
+import { Upload, Loader2 } from 'lucide-react';
 import { Label } from '@/components/ui/label';
 import { db, storage } from '@/lib/firebase';
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 
 const verificationSchema = z.object({
-  fullName: z.string().min(2, 'Full name is required.'),
-  location: z.string().min(5, 'Please provide a detailed location.'),
-  farmingSince: z.string().min(4, 'Please enter a valid year.'),
-  landSize: z.string().min(1, 'Land size is required.'),
-  mainCrops: z.string().min(3, 'List at least one crop.'),
-  idPhoto: z.any().refine(file => file, 'ID photo is required.'),
+  farmerName: z.string().min(2, 'Full name is required.'),
+  aadhaarNumber: z.string().regex(/^\d{4}-\d{4}-\d{4}$/, 'Please enter a valid Aadhaar number in XXXX-XXXX-XXXX format.'),
+  farmLocation: z.string().min(5, 'Please provide farm location.'),
+  farmSize: z.string().min(1, 'Farm size is required.'),
   farmerPhoto: z.any().refine(file => file, 'Your photo is required.'),
-  farmPhotos: z.any().refine(files => files?.length > 0, 'At least one farm photo is required.'),
+  farmPhoto: z.any().refine(file => file, 'A photo of your farm is required.'),
+  farmerGovIdPhoto: z.any().refine(file => file, 'A photo of your Government ID is required.'),
 });
 
 type FormValues = z.infer<typeof verificationSchema>;
@@ -46,54 +43,35 @@ export default function VerificationPage() {
   const [isLoading, setIsLoading] = useState(false);
 
   const [previews, setPreviews] = useState({
-    idPhoto: null as string | null,
     farmerPhoto: null as string | null,
-    farmPhotos: [] as string[],
+    farmPhoto: null as string | null,
+    farmerGovIdPhoto: null as string | null,
   });
 
-  const idPhotoRef = useRef<HTMLInputElement>(null);
   const farmerPhotoRef = useRef<HTMLInputElement>(null);
-  const farmPhotosRef = useRef<HTMLInputElement>(null);
+  const farmPhotoRef = useRef<HTMLInputElement>(null);
+  const farmerGovIdPhotoRef = useRef<HTMLInputElement>(null);
 
   const form = useForm<FormValues>({
     resolver: zodResolver(verificationSchema),
     defaultValues: {
-      fullName: user?.name || '',
-      location: '',
-      farmingSince: '',
-      landSize: '',
-      mainCrops: '',
+      farmerName: user?.name || '',
+      aadhaarNumber: '',
+      farmLocation: '',
+      farmSize: '',
     },
   });
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>, fieldName: keyof typeof previews) => {
-    const files = e.target.files;
-    if (!files || files.length === 0) return;
-  
-    if (fieldName === 'farmPhotos') {
-        const fileReaders = Array.from(files).map(file => {
-            return new Promise<string>((resolve, reject) => {
-                const reader = new FileReader();
-                reader.onloadend = () => resolve(reader.result as string);
-                reader.onerror = reject;
-                reader.readAsDataURL(file);
-            });
-        });
-        Promise.all(fileReaders).then(newPreviews => {
-            setPreviews(prev => ({ ...prev, farmPhotos: [...prev.farmPhotos, ...newPreviews] }));
-            const existingFiles = form.getValues('farmPhotos') || [];
-            form.setValue('farmPhotos', [...existingFiles, ...Array.from(files)]);
-        });
+    const file = e.target.files?.[0];
+    if (!file) return;
 
-    } else {
-        const file = files[0];
-        const reader = new FileReader();
-        reader.onloadend = () => {
-            setPreviews(prev => ({ ...prev, [fieldName]: reader.result as string }));
-            form.setValue(fieldName as any, file);
-        };
-        reader.readAsDataURL(file);
-    }
+    const reader = new FileReader();
+    reader.onloadend = () => {
+        setPreviews(prev => ({ ...prev, [fieldName]: reader.result as string }));
+        form.setValue(fieldName as any, file);
+    };
+    reader.readAsDataURL(file);
   };
 
   const uploadFile = async (file: File, path: string): Promise<string> => {
@@ -107,35 +85,27 @@ export default function VerificationPage() {
     setIsLoading(true);
 
     try {
-        // 1. Upload files to Firebase Storage
-        const idPhotoUrl = await uploadFile(values.idPhoto, `verifications/${user.id}/idPhoto.jpg`);
-        const farmerPhotoUrl = await uploadFile(values.farmerPhoto, `verifications/${user.id}/farmerPhoto.jpg`);
-        
-        const farmPhotoUrls = await Promise.all(
-            values.farmPhotos.map((file: File, index: number) => 
-                uploadFile(file, `verifications/${user.id}/farmPhoto_${index}.jpg`)
-            )
-        );
+        const basePath = `verifications/${user.id}`;
+        const farmerPhotoURL = await uploadFile(values.farmerPhoto, `${basePath}/farmerPhoto.jpg`);
+        const farmPhotoURL = await uploadFile(values.farmPhoto, `${basePath}/farmPhoto.jpg`);
+        const farmerGovIdPhotoURL = await uploadFile(values.farmerGovIdPhoto, `${basePath}/farmerGovIdPhoto.jpg`);
 
-        // 2. Save verification data to Firestore
-        await addDoc(collection(db, 'verifications'), {
+        await addDoc(collection(db, 'farmerVerifications'), {
+            farmerId: user.digitalId,
+            farmerName: values.farmerName,
+            aadhaarNumber: values.aadhaarNumber,
+            farmLocation: values.farmLocation,
+            farmSize: values.farmSize,
+            farmerPhotoURL,
+            farmPhotoURL,
+            farmerGovIdPhotoURL,
+            status: 'pending',
+            adminComments: null,
+            submittedAt: serverTimestamp(),
+            // Store user's actual UID for status updates
             userId: user.id,
-            farmerName: values.fullName,
-            submissionDate: serverTimestamp(),
-            status: 'Pending',
-            details: {
-                fullName: values.fullName,
-                location: values.location,
-                farmingSince: values.farmingSince,
-                landSize: values.landSize,
-                mainCrops: values.mainCrops,
-                idPhotoUrl,
-                farmerPhotoUrl,
-                farmPhotoUrls,
-            }
         });
 
-        // 3. Update user status
         await updateUserStatus(user.id, 'Pending');
     
         toast({
@@ -161,24 +131,15 @@ export default function VerificationPage() {
     preview,
     inputRef,
     fieldName,
-    multiple=false,
-  }: {title: string, description: string, preview: string | string[] | null, inputRef: React.RefObject<HTMLInputElement>, fieldName: keyof typeof previews, multiple?:boolean}) => (
+  }: {title: string, description: string, preview: string | null, inputRef: React.RefObject<HTMLInputElement>, fieldName: keyof typeof previews }) => (
     <div className="space-y-2">
         <Label>{title}</Label>
          <div
             className="relative aspect-video w-full border-2 border-dashed border-muted-foreground/50 rounded-lg flex items-center justify-center cursor-pointer hover:bg-accent/10 transition-colors p-2"
             onClick={() => inputRef.current?.click()}
         >
-        {preview && (!Array.isArray(preview) || preview.length > 0) ? (
-            Array.isArray(preview) ? (
-                <div className="flex flex-wrap gap-2">
-                    {preview.map((p, i) => (
-                         <Image key={i} src={p} alt={`${title} preview ${i}`} width={100} height={75} objectFit="cover" className="rounded-md"/>
-                    ))}
-                </div>
-            ) : (
-                 <Image src={preview} alt={`${title} preview`} layout="fill" objectFit="contain" className="rounded-lg"/>
-            )
+        {preview ? (
+             <Image src={preview} alt={`${title} preview`} layout="fill" objectFit="contain" className="rounded-lg"/>
         ) : (
             <div className="text-center text-muted-foreground">
                 <Upload className="mx-auto h-8 w-8" />
@@ -192,9 +153,8 @@ export default function VerificationPage() {
             className="hidden"
             onChange={(e) => handleFileChange(e, fieldName)}
             accept="image/*"
-            multiple={multiple}
         />
-        <FormMessage>{form.formState.errors[fieldName as keyof z.infer<typeof verificationSchema>]?.message as string}</FormMessage>
+        <FormMessage>{form.formState.errors[fieldName as keyof FormValues]?.message as string}</FormMessage>
     </div>
   )
 
@@ -215,38 +175,31 @@ export default function VerificationPage() {
                 <CardTitle>Step 1: Personal & Farm Details</CardTitle>
             </CardHeader>
             <CardContent className="grid md:grid-cols-2 gap-x-8 gap-y-6">
-                 <FormField control={form.control} name="fullName" render={({ field }) => (
+                 <FormField control={form.control} name="farmerName" render={({ field }) => (
                     <FormItem>
                         <FormLabel>Full Name</FormLabel>
                         <FormControl><Input placeholder="As per your government ID" {...field} /></FormControl>
                         <FormMessage />
                     </FormItem>
                 )}/>
-                 <FormField control={form.control} name="location" render={({ field }) => (
+                 <FormField control={form.control} name="aadhaarNumber" render={({ field }) => (
                     <FormItem>
-                        <FormLabel>Full Address</FormLabel>
-                        <FormControl><Input placeholder="Village, District, State" {...field} /></FormControl>
+                        <FormLabel>Aadhaar Number</FormLabel>
+                        <FormControl><Input placeholder="XXXX-XXXX-XXXX" {...field} /></FormControl>
                         <FormMessage />
                     </FormItem>
                 )}/>
-                <FormField control={form.control} name="farmingSince" render={({ field }) => (
+                <FormField control={form.control} name="farmLocation" render={({ field }) => (
                     <FormItem>
-                        <FormLabel>Farming Since (Year)</FormLabel>
-                        <FormControl><Input placeholder="e.g., 1995" type="number" {...field} /></FormControl>
+                        <FormLabel>Farm Location (State)</FormLabel>
+                        <FormControl><Input placeholder="e.g., Punjab" {...field} /></FormControl>
                         <FormMessage />
                     </FormItem>
                 )}/>
-                <FormField control={form.control} name="landSize" render={({ field }) => (
+                <FormField control={form.control} name="farmSize" render={({ field }) => (
                     <FormItem>
-                        <FormLabel>Total Land Size</FormLabel>
-                        <FormControl><Input placeholder="e.g., 5 Acres" {...field} /></FormControl>
-                        <FormMessage />
-                    </FormItem>
-                )}/>
-                 <FormField control={form.control} name="mainCrops" render={({ field }) => (
-                    <FormItem className="md:col-span-2">
-                        <FormLabel>Main Crops Grown</FormLabel>
-                        <FormControl><Textarea placeholder="e.g., Wheat, Rice, Cotton (comma-separated)" {...field} /></FormControl>
+                        <FormLabel>Total Farm Size</FormLabel>
+                        <FormControl><Input placeholder="e.g., 5 acres" {...field} /></FormControl>
                         <FormMessage />
                     </FormItem>
                 )}/>
@@ -256,7 +209,7 @@ export default function VerificationPage() {
                 <CardTitle>Step 2: Document Upload</CardTitle>
                 <CardDescription>Please provide clear photos.</CardDescription>
             </CardHeader>
-             <CardContent className="grid md:grid-cols-2 gap-8">
+             <CardContent className="grid md:grid-cols-3 gap-8">
                 <FileUploadBox 
                     title="Your Photo"
                     description="Click to upload a clear selfie"
@@ -265,22 +218,19 @@ export default function VerificationPage() {
                     fieldName="farmerPhoto"
                 />
                 <FileUploadBox 
+                    title="Farm Photo"
+                    description="Upload a picture of your farm"
+                    preview={previews.farmPhoto}
+                    inputRef={farmPhotoRef}
+                    fieldName="farmPhoto"
+                />
+                <FileUploadBox 
                     title="Government ID"
                     description="e.g., Aadhaar Card, Voter ID"
-                    preview={previews.idPhoto}
-                    inputRef={idPhotoRef}
-                    fieldName="idPhoto"
+                    preview={previews.farmerGovIdPhoto}
+                    inputRef={farmerGovIdPhotoRef}
+                    fieldName="farmerGovIdPhoto"
                 />
-                <div className="md:col-span-2">
-                     <FileUploadBox 
-                        title="Farm Photos"
-                        description="Upload at least one picture of your farm"
-                        preview={previews.farmPhotos}
-                        inputRef={farmPhotosRef}
-                        fieldName="farmPhotos"
-                        multiple={true}
-                    />
-                </div>
             </CardContent>
 
              <CardContent>

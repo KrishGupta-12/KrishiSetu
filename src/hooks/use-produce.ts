@@ -1,7 +1,7 @@
 
+'use client';
 import { useContext } from 'react';
 import { ProduceContext } from '@/contexts/produce-context';
-export { updateProduce } from '@/contexts/produce-context';
 
 export const useProduce = () => {
     const context = useContext(ProduceContext);
