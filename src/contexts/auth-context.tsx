@@ -44,6 +44,13 @@ const demoUsers: Record<string, User> = {
     name: 'Sita Devi',
     status: 'Pending',
   },
+   'farmer3@example.com': {
+    id: 'farmer-3',
+    email: 'farmer3@example.com',
+    role: 'farmer',
+    name: 'Gopal Verma',
+    status: 'Rejected',
+  },
   'buyer@krishisetu.com': {
     id: 'buyer-1',
     email: 'buyer@krishisetu.com',
@@ -95,7 +102,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     sessionStorage.removeItem('krishisetu-user');
     sessionStorage.removeItem('crop-doctor-history');
     setUser(null);
-    router.push('/');
+    router.push('/login');
   };
 
   const updateUserStatus = (status: UserStatus) => {

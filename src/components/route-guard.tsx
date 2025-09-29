@@ -18,7 +18,7 @@ export function RouteGuard({ allowedRoles, children }: RouteGuardProps) {
 
   useEffect(() => {
     if (!auth.loading && !user) {
-      router.replace('/');
+      router.replace('/login');
     }
   }, [auth.loading, user, router]);
 
@@ -40,7 +40,7 @@ export function RouteGuard({ allowedRoles, children }: RouteGuardProps) {
       <div className="flex h-screen flex-col items-center justify-center text-center">
         <h1 className="text-2xl font-bold text-destructive">Access Denied</h1>
         <p className="text-muted-foreground">You do not have permission to view this page.</p>
-        <button onClick={() => router.replace('/')} className="mt-4 text-primary underline">
+        <button onClick={() => router.replace('/login')} className="mt-4 text-primary underline">
           Return to Login
         </button>
       </div>

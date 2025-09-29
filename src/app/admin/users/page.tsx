@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import {
   Card,
   CardContent,
@@ -44,6 +44,7 @@ import {
 } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import type { UserRole, UserStatus } from '@/hooks/use-auth';
+import { Input } from '@/components/ui/input';
 
 
 const initialUsers = [
@@ -54,11 +55,18 @@ const initialUsers = [
   { id: 'farmer-3', name: 'Gopal Verma', email: 'farmer3@example.com', role: 'farmer' as UserRole, status: 'Rejected' as UserStatus, trustScore: 0 },
 ];
 
+type UserFilter = {
+    role: 'all' | UserRole;
+    status: 'all' | UserStatus;
+    search: string;
+}
+
 export default function AdminUsersPage() {
     const [users, setUsers] = useState(initialUsers);
     const [editingUser, setEditingUser] = useState<typeof initialUsers[0] | null>(null);
     const [selectedRole, setSelectedRole] = useState<UserRole | undefined>();
     const { toast } = useToast();
+    const [filters, setFilters] = useState<UserFilter>({ role: 'all', status: 'all', search: '' });
 
     const handleEditUser = (user: typeof initialUsers[0]) => {
         setEditingUser(user);
@@ -79,6 +87,15 @@ export default function AdminUsersPage() {
          toast({ variant: 'destructive', title: "User Deactivated", description: `${userName} has been deactivated.` });
     };
 
+    const filteredUsers = useMemo(() => {
+        return users.filter(user => {
+            const searchMatch = user.name.toLowerCase().includes(filters.search.toLowerCase()) || user.email.toLowerCase().includes(filters.search.toLowerCase());
+            const roleMatch = filters.role === 'all' || user.role === filters.role;
+            const statusMatch = filters.status === 'all' || user.status === filters.status;
+            return searchMatch && roleMatch && statusMatch;
+        });
+    }, [users, filters]);
+
   return (
     <>
     <Card>
@@ -89,6 +106,39 @@ export default function AdminUsersPage() {
         </CardDescription>
       </CardHeader>
       <CardContent>
+        <div className="flex items-center gap-4 mb-6">
+            <Input 
+                placeholder="Search by name or email..."
+                value={filters.search}
+                onChange={(e) => setFilters(prev => ({...prev, search: e.target.value}))}
+                className="max-w-sm"
+            />
+             <Select value={filters.role} onValueChange={(value: UserFilter['role']) => setFilters(f => ({...f, role: value}))}>
+                <SelectTrigger className="w-[180px]">
+                    <SelectValue placeholder="Filter by Role" />
+                </SelectTrigger>
+                <SelectContent>
+                    <SelectItem value="all">All Roles</SelectItem>
+                    <SelectItem value="farmer">Farmer</SelectItem>
+                    <SelectItem value="buyer">Buyer</SelectItem>
+                    <SelectItem value="admin">Admin</SelectItem>
+                </SelectContent>
+            </Select>
+            <Select value={filters.status} onValueChange={(value: UserFilter['status']) => setFilters(f => ({...f, status: value}))}>
+                <SelectTrigger className="w-[180px]">
+                    <SelectValue placeholder="Filter by Status" />
+                </SelectTrigger>
+                <SelectContent>
+                    <SelectItem value="all">All Statuses</SelectItem>
+                    <SelectItem value="Active">Active</SelectItem>
+                    <SelectItem value="Verified">Verified</SelectItem>
+                    <SelectItem value="Pending">Pending</SelectItem>
+                    <SelectItem value="Rejected">Rejected</SelectItem>
+                    <SelectItem value="Inactive">Inactive</SelectItem>
+                </SelectContent>
+            </Select>
+        </div>
+
         <Table>
           <TableHeader>
             <TableRow>
@@ -103,7 +153,7 @@ export default function AdminUsersPage() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {users.map((user) => (
+            {filteredUsers.map((user) => (
               <TableRow key={user.id}>
                 <TableCell className="font-medium">{user.name}</TableCell>
                 <TableCell>{user.email}</TableCell>
