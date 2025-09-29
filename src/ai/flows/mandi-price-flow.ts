@@ -88,20 +88,26 @@ const mandiPriceFlow = ai.defineFlow(
     outputSchema: MarketDataOutputSchema,
   },
   async () => {
-    const { output } = await prompt({});
-    
-    if (!output) {
-      throw new Error('AI failed to generate market price analysis.');
-    }
-    
-    // Convert prices from per-quintal (100kg) to per-kg
-    const convertedPrices = output.prices.map(priceInfo => ({
-      ...priceInfo,
-      min_price: priceInfo.min_price / 100,
-      max_price: priceInfo.max_price / 100,
-      modal_price: priceInfo.modal_price / 100,
-    }));
+    try {
+      const { output } = await prompt({});
+      
+      if (!output) {
+        throw new Error('AI failed to generate market price analysis.');
+      }
+      
+      // Convert prices from per-quintal (100kg) to per-kg
+      const convertedPrices = output.prices.map(priceInfo => ({
+        ...priceInfo,
+        min_price: priceInfo.min_price / 100,
+        max_price: priceInfo.max_price / 100,
+        modal_price: priceInfo.modal_price / 100,
+      }));
 
-    return { prices: convertedPrices };
+      return { prices: convertedPrices };
+    } catch (error) {
+      console.error("Failed to fetch or process market data from AI:", error);
+      // Return an empty array to prevent the client from crashing.
+      return { prices: [] };
+    }
   }
 );
