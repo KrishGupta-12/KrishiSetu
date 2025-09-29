@@ -62,6 +62,7 @@ export default function PaymentPage() {
             produceRefs.map(ref => transaction.get(ref))
           );
 
+          // All reads must happen before any writes
           for (let i = 0; i < produceDocs.length; i++) {
             const produceDoc = produceDocs[i];
             const item = order.crops[i];
@@ -78,10 +79,12 @@ export default function PaymentPage() {
             }
           }
 
+          // All writes happen after all reads are complete
           for (let i = 0; i < produceDocs.length; i++) {
             const produceDoc = produceDocs[i];
             const item = order.crops[i];
             const produceRef = produceRefs[i];
+            
             const currentQuantity = produceDoc.data().quantity;
             const newQuantity = currentQuantity - item.quantity;
 
