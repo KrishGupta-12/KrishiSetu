@@ -35,13 +35,13 @@ import {
   DialogFooter,
   DialogDescription,
 } from '@/components/ui/dialog';
-import { Invoice, FarmerDetails } from '@/components/invoice';
+import { Invoice } from '@/components/invoice';
 import { useOrders, Order } from '@/hooks/use-inquiries';
 import { useAuth, User } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
 import { Textarea } from '@/components/ui/textarea';
 import { db } from '@/lib/firebase';
-import { addDoc, collection, doc, getDocs, query as firestoreQuery, where, serverTimestamp, Timestamp, getDoc } from 'firebase/firestore';
+import { addDoc, collection, doc, query as firestoreQuery, where, serverTimestamp, Timestamp } from 'firebase/firestore';
 import { updateTrustScore } from '@/lib/trust-score-updater';
 
 
@@ -61,39 +61,39 @@ export default function MyOrdersPage() {
   const [selectedOrderForReview, setSelectedOrderForReview] = useState<Order | null>(null);
   const [selectedOrderForDispute, setSelectedOrderForDispute] = useState<Order | null>(null);
   const [selectedOrderForInvoice, setSelectedOrderForInvoice] = useState<Order | null>(null);
-  const [isInvoiceDialogOpen, setIsInvoiceDialogOpen] = useState(false);
 
 
   const reviewForm = useForm<z.infer<typeof reviewSchema>>({ resolver: zodResolver(reviewSchema), defaultValues: { rating: 0 } });
   const disputeForm = useForm<z.infer<typeof disputeSchema>>({ resolver: zodResolver(disputeSchema) });
 
-  const handleDownloadInvoice = async () => {
-    if (!selectedOrderForInvoice) return;
-    const invoiceElement = document.getElementById(`invoice-container`);
-    if (!invoiceElement) {
-        toast({variant: 'destructive', title: "Error", description: "Could not find invoice to download."});
-        return;
-    }
-
-    const canvas = await html2canvas(invoiceElement, {
-      scale: 2,
-      useCORS: true,
-    });
-
-    const imgData = canvas.toDataURL('image/png');
-    const pdf = new jsPDF('p', 'mm', 'a4');
-    const pdfWidth = pdf.internal.pageSize.getWidth();
-    const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
-    pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
-    pdf.save(`invoice-${selectedOrderForInvoice.id.substring(0, 8)}.pdf`);
+  const handleDownloadInvoice = async (order: Order) => {
+    setSelectedOrderForInvoice(order);
     
-    setIsInvoiceDialogOpen(false);
+    // Allow React to render the hidden invoice
+    setTimeout(async () => {
+        const invoiceElement = document.getElementById(`invoice-container`);
+        if (!invoiceElement) {
+            toast({variant: 'destructive', title: "Error", description: "Could not find invoice to download."});
+            setSelectedOrderForInvoice(null);
+            return;
+        }
+
+        const canvas = await html2canvas(invoiceElement, {
+          scale: 2,
+          useCORS: true,
+        });
+
+        const imgData = canvas.toDataURL('image/png');
+        const pdf = new jsPDF('p', 'mm', 'a4');
+        const pdfWidth = pdf.internal.pageSize.getWidth();
+        const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
+        pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
+        pdf.save(`invoice-${order.id.substring(0, 8)}.pdf`);
+        
+        setSelectedOrderForInvoice(null);
+    }, 100);
   };
   
-  const triggerDownload = (order: Order) => {
-    setSelectedOrderForInvoice(order);
-    setIsInvoiceDialogOpen(true);
-  }
 
   const handleReviewSubmit = async (values: z.infer<typeof reviewSchema>) => {
     if (!user || !selectedOrderForReview) return;
@@ -108,7 +108,6 @@ export default function MyOrdersPage() {
       createdAt: serverTimestamp(),
     });
     
-    // Trigger trust score update
     await updateTrustScore(selectedOrderForReview.farmerId);
 
     toast({ title: 'Review Submitted!', description: 'Thank you for your feedback. The farmer\'s score has been updated.' });
@@ -197,7 +196,7 @@ export default function MyOrdersPage() {
                       )}
                       {order.status === 'delivered' && (
                         <>
-                          <Button variant="outline" size="sm" onClick={() => triggerDownload(order)}>
+                          <Button variant="outline" size="sm" onClick={() => handleDownloadInvoice(order)}>
                             <Download className="mr-2 h-4 w-4" />
                             Invoice
                           </Button>
@@ -227,28 +226,15 @@ export default function MyOrdersPage() {
           </CardContent>
         </Card>
       </div>
-
-       <Dialog open={isInvoiceDialogOpen} onOpenChange={setIsInvoiceDialogOpen}>
-        <DialogContent className="max-w-4xl p-0">
-           <DialogHeader className="p-6 pb-0">
-             <DialogTitle>Invoice Preview</DialogTitle>
-             <DialogDescription>
-               Review your invoice below. Click "Download PDF" to save.
-             </DialogDescription>
-           </DialogHeader>
+      
+      {/* Hidden container for PDF generation */}
+      <div className="absolute -left-[9999px] top-0 opacity-0">
           {selectedOrderForInvoice && (
-            <>
-              <div id="invoice-container" className="w-full bg-white">
-                <Invoice order={selectedOrderForInvoice} user={user} farmerId={selectedOrderForInvoice.farmerId} />
+              <div id="invoice-container" className="w-[800px]">
+                  <Invoice order={selectedOrderForInvoice} user={user} farmerId={selectedOrderForInvoice.farmerId} />
               </div>
-              <DialogFooter className="p-4 border-t">
-                <Button onClick={handleDownloadInvoice}>Download PDF</Button>
-              </DialogFooter>
-            </>
           )}
-        </DialogContent>
-      </Dialog>
-
+      </div>
 
       <Dialog open={!!selectedOrderForReview} onOpenChange={() => setSelectedOrderForReview(null)}>
         <DialogContent>
