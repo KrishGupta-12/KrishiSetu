@@ -1,3 +1,4 @@
+
 'use client';
 import { useAuth, User } from '@/hooks/use-auth';
 import {
@@ -21,6 +22,14 @@ import { UserNav } from '@/components/user-nav';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogTrigger,
+} from '@/components/ui/dialog';
+import {
   Card,
   CardContent,
   CardDescription,
@@ -29,6 +38,8 @@ import {
 } from '@/components/ui/card';
 import { PanelLeft } from 'lucide-react';
 import Link from 'next/link';
+import { VerificationForm } from '@/app/farmer/verification/verification-form';
+import { useState } from 'react';
 
 const navItems: NavItem[] = [
   { href: '/farmer/dashboard', title: 'Dashboard', icon: LayoutDashboard },
@@ -46,6 +57,8 @@ export default function FarmerLayout({
   children: React.ReactNode;
 }) {
   const { user } = useAuth() as { user: User };
+  const [isVerificationOpen, setIsVerificationOpen] = useState(false);
+  
   const isVerified = user?.status === 'Verified';
   const isPending = user?.status === 'Pending';
   const isRejected = user?.status === 'Rejected';
@@ -88,12 +101,12 @@ export default function FarmerLayout({
             { isPending ? (
               <p className="text-sm text-muted-foreground">Thank you for your patience.</p>
             ) : (
-              <Button asChild>
-                <Link href="/farmer/verification">
+             <DialogTrigger asChild>
+                <Button>
                   <ShieldCheck className="mr-2 h-4 w-4" /> 
                   {buttonText}
-                </Link>
-              </Button>
+                </Button>
+              </DialogTrigger>
             )}
           </CardContent>
         </Card>
@@ -112,6 +125,7 @@ export default function FarmerLayout({
 
   return (
     <RouteGuard allowedRoles={['farmer']}>
+     <Dialog open={isVerificationOpen} onOpenChange={setIsVerificationOpen}>
       <div className="grid min-h-screen w-full md:grid-cols-[220px_1fr] lg:grid-cols-[280px_1fr]">
         <div className="hidden border-r bg-card md:block">
           <div className="flex h-full max-h-screen flex-col gap-2">
@@ -161,6 +175,16 @@ export default function FarmerLayout({
           {!needsAttention && <ChatbotWidget />}
         </div>
       </div>
+      <DialogContent className="max-w-4xl">
+        <DialogHeader>
+            <DialogTitle>Farmer Verification</DialogTitle>
+            <DialogDescription>
+                Submit your details to get verified and unlock all KrishiSetu features.
+            </DialogDescription>
+        </DialogHeader>
+        <VerificationForm onSuccess={() => setIsVerificationOpen(false)} />
+      </DialogContent>
+      </Dialog>
     </RouteGuard>
   );
 }
