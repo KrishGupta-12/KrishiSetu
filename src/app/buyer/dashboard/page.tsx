@@ -65,6 +65,9 @@ import { useToast } from '@/hooks/use-toast';
 import { useOrders } from '@/hooks/use-inquiries';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { getMarketData } from '@/ai/flows/mandi-price-flow';
+import { db } from '@/lib/firebase';
+import { collection, onSnapshot } from 'firebase/firestore';
+
 
 const cartItemSchema = z.object({
   produceId: z.string(),
@@ -89,6 +92,10 @@ const orderSchema = z.object({
     path: ["deliveryAddress"],
 });
 
+interface TrustScore {
+    trustScore: number;
+}
+
 
 export default function BuyerDashboard() {
   const { user } = useAuth() as { user: User };
@@ -103,6 +110,21 @@ export default function BuyerDashboard() {
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [marketData, setMarketData] = useState<any>({});
   const [loadingMarketData, setLoadingMarketData] = useState(true);
+  const [trustScores, setTrustScores] = useState<Record<string, number>>({});
+
+  useEffect(() => {
+    const trustScoresUnsubscribe = onSnapshot(collection(db, 'trustScores'), (snapshot) => {
+        const scoresData: Record<string, number> = {};
+        snapshot.docs.forEach(doc => {
+            // The farmer's user ID is the document ID in trustScores
+            scoresData[doc.id] = (doc.data() as TrustScore).trustScore;
+        });
+        setTrustScores(scoresData);
+    });
+
+    return () => trustScoresUnsubscribe();
+  }, []);
+
 
   useEffect(() => {
     async function fetchMarketData() {
@@ -190,7 +212,6 @@ export default function BuyerDashboard() {
   async function onOrderSubmit(values: z.infer<typeof orderSchema>) {
     if (!user) return;
     
-    // Group items by farmer
     const ordersByFarmer: {[key: string]: any} = {};
     values.items.forEach(item => {
         if (!ordersByFarmer[item.farmerId]) {
@@ -209,7 +230,6 @@ export default function BuyerDashboard() {
     });
 
     try {
-        // Create a separate order for each farmer
         for (const farmerId in ordersByFarmer) {
             const orderData = ordersByFarmer[farmerId];
             const subtotal = orderData.crops.reduce((acc: number, crop: any) => acc + crop.total, 0);
@@ -219,7 +239,8 @@ export default function BuyerDashboard() {
             const totalPayable = subtotal + deliveryCharges + platformFee + taxAmount;
 
             await createOrder({
-                buyerId: user.digitalId,
+                buyerId: user.id,
+                buyerName: user.name,
                 farmerId: orderData.farmerId,
                 crops: orderData.crops,
                 subtotal,
@@ -227,7 +248,7 @@ export default function BuyerDashboard() {
                 platformFee,
                 taxAmount,
                 totalPayable,
-                paymentMode: 'UPI', // Mock payment mode
+                paymentMode: 'UPI', 
                 status: 'pending',
                 collectionMode: values.deliveryMode,
                 deliveryAddress: values.deliveryAddress,
@@ -444,6 +465,7 @@ export default function BuyerDashboard() {
         {filteredAndSortedProduce.map((produce) => {
           const marketPriceDiff = getPriceDifference(produce.unitPrice, produce.cropName);
           const forecast = marketData.prices?.find((p:any) => p.commodity === produce.cropName)?.forecast || 'stable';
+          const score = trustScores[produce.farmerId];
 
           return (
             <Card key={produce.id} className="flex flex-col">
@@ -456,6 +478,11 @@ export default function BuyerDashboard() {
                     objectFit="cover"
                     className="rounded-t-lg"
                   />
+                   {score && (
+                        <Badge className="absolute top-2 right-2 flex items-center gap-1">
+                            {score} <Star className="h-3 w-3 fill-yellow-300 text-yellow-400" />
+                        </Badge>
+                   )}
                 </div>
               </CardHeader>
               <CardContent className="p-4 flex-grow space-y-2">

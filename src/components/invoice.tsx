@@ -12,19 +12,16 @@ import {
 } from '@/components/ui/table';
 import { Separator } from '@/components/ui/separator';
 import { CheckCircle } from 'lucide-react';
-import { useAuth } from '@/hooks/use-auth';
+import type { User } from '@/hooks/use-auth';
 import type { Order } from '@/hooks/use-inquiries';
 
 
 interface InvoiceProps {
   order: Order;
+  user: User;
 }
 
-export function Invoice({ order }: InvoiceProps) {
-  const { user } = useAuth();
-  
-  if (!user) return null;
-
+export function Invoice({ order, user }: InvoiceProps) {
   return (
     <div className="p-8 bg-white text-black max-w-4xl mx-auto rounded-lg shadow-lg font-sans">
       {/* Header */}
@@ -102,7 +99,7 @@ export function Invoice({ order }: InvoiceProps) {
                     </TableRow>
                     <TableRow>
                         <TableCell className="text-gray-600">GST/Taxes</TableCell>
-                        <TableCell className="text-right font-medium">Rs. {order.taxAmount.toFixed(2)}</TableCell>
+                        <TableCell className="text-right font-medium">Rs. {order.taxAmount.toFixed(2)}</TableCell>WELCOME
                     </TableRow>
                     <TableRow className="font-bold text-base bg-gray-50">
                         <TableCell>Total Paid</TableCell>

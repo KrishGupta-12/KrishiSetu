@@ -8,7 +8,7 @@ import { User } from './auth-context';
 
 export interface Produce {
   id: string;
-  farmerId: string; // digitalId
+  farmerId: string; // farmer's auth uid
   cropName: string;
   quantity: number;
   unitPrice: number;
@@ -17,13 +17,12 @@ export interface Produce {
   location: string;
   listedAt: Timestamp;
   expiryDate?: string;
-  // Denormalized for performance
   farmerName: string;
 }
 
 interface ProduceContextType {
   produceListings: Produce[];
-  addProduce: (produce: Omit<Produce, 'id' | 'listedAt'>, user: User) => Promise<void>;
+  addProduce: (produce: Omit<Produce, 'id' | 'listedAt' | 'farmerId' | 'farmerName'>, user: User) => Promise<void>;
   updateProduce: (id: string, updates: Partial<Omit<Produce, 'id' | 'listedAt'>>) => Promise<void>;
   deleteProduce: (id: string) => Promise<void>;
 }
@@ -42,11 +41,11 @@ export const ProduceProvider = ({ children }: { children: ReactNode }) => {
     return () => unsubscribe();
   }, []);
 
-  const addProduce = async (produce: Omit<Produce, 'id' | 'listedAt'>, user: User) => {
+  const addProduce = async (produce: Omit<Produce, 'id' | 'listedAt' | 'farmerId' | 'farmerName'>, user: User) => {
     if (!user) throw new Error("User must be logged in to add produce.");
     await addDoc(collection(db, 'produce'), {
       ...produce,
-      farmerId: user.digitalId,
+      farmerId: user.id, // Use auth UID
       farmerName: user.name,
       listedAt: serverTimestamp(),
     });

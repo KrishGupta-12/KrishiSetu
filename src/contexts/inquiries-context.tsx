@@ -17,8 +17,9 @@ export interface OrderCrop {
 
 export interface Order {
   id: string;
-  buyerId: string; // buyer's digitalId
-  farmerId: string; // farmer's digitalId
+  buyerId: string; // buyer's auth uid
+  buyerName: string;
+  farmerId: string; // farmer's auth uid
   crops: OrderCrop[];
   subtotal: number;
   deliveryCharges: number;
@@ -55,9 +56,9 @@ export const OrderProvider = ({ children }: { children: ReactNode }) => {
     if (user.role === 'admin') {
         q = query(collection(db, 'orders'), orderBy('createdAt', 'desc'));
     } else if (user.role === 'buyer') {
-        q = query(collection(db, 'orders'), where('buyerId', '==', user.digitalId), orderBy('createdAt', 'desc'));
+        q = query(collection(db, 'orders'), where('buyerId', '==', user.id), orderBy('createdAt', 'desc'));
     } else { // farmer
-        q = query(collection(db, 'orders'), where('farmerId', '==', user.digitalId), orderBy('createdAt', 'desc'));
+        q = query(collection(db, 'orders'), where('farmerId', '==', user.id), orderBy('createdAt', 'desc'));
     }
 
     const unsubscribe = onSnapshot(q, (snapshot) => {

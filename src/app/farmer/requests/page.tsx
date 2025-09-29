@@ -3,13 +3,13 @@
 
 import { useState } from 'react';
 import { useOrders, Order } from '@/hooks/use-inquiries';
-import { useAuth } from '@/hooks/use-auth';
+import { useAuth, User } from '@/hooks/use-auth';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
-import { ThumbsDown, ThumbsUp, Truck, Warehouse, User, PackageOpen } from 'lucide-react';
+import { ThumbsDown, ThumbsUp, Truck, Warehouse, User as UserIcon, PackageOpen } from 'lucide-react';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -23,9 +23,11 @@ import {
 } from "@/components/ui/alert-dialog"
 
 export default function IncomingRequestsPage() {
-    const { user } = useAuth();
+    const { user } = useAuth() as {user: User};
     const { orders, updateOrderStatus } = useOrders();
     const { toast } = useToast();
+
+    const farmerOrders = orders.filter(o => o.farmerId === user.id);
 
     const handleAccept = async (orderId: string) => {
         await updateOrderStatus(orderId, 'confirmed');
@@ -68,14 +70,14 @@ export default function IncomingRequestsPage() {
                     <CardTitle>Your Orders</CardTitle>
                 </CardHeader>
                 <CardContent>
-                    {orders.length > 0 ? (
+                    {farmerOrders.length > 0 ? (
                         <Accordion type="single" collapsible className="w-full">
-                            {orders.map(order => (
+                            {farmerOrders.map(order => (
                                 <AccordionItem value={order.id} key={order.id}>
                                     <AccordionTrigger>
                                         <div className="flex justify-between items-center w-full pr-4">
                                             <div className="text-left">
-                                                <p className="font-semibold">Order from {order.buyerId}</p>
+                                                <p className="font-semibold">Order from {order.buyerName}</p>
                                                 <p className="text-sm text-muted-foreground">{order.crops.length} item(s) requested</p>
                                             </div>
                                             {getStatusBadge(order.status)}
@@ -84,7 +86,7 @@ export default function IncomingRequestsPage() {
                                     <AccordionContent>
                                         <div className="space-y-4 px-2">
                                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
-                                                <div className="flex items-center gap-2"><User className="h-4 w-4 text-muted-foreground" /> <strong>Buyer:</strong> {order.buyerId}</div>
+                                                <div className="flex items-center gap-2"><UserIcon className="h-4 w-4 text-muted-foreground" /> <strong>Buyer:</strong> {order.buyerName} ({order.buyerId})</div>
                                                 <div className="flex items-center gap-2 col-span-full">
                                                     {order.collectionMode === 'HOME DELIVERY' ? <Truck className="h-4 w-4 text-muted-foreground" /> : <Warehouse className="h-4 w-4 text-muted-foreground" />}
                                                     <strong>Method:</strong> 

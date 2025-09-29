@@ -43,7 +43,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { db } from '@/lib/firebase';
-import { collection, query, onSnapshot, doc, updateDoc, Timestamp } from 'firebase/firestore';
+import { collection, query, onSnapshot, doc, updateDoc, Timestamp, setDoc } from 'firebase/firestore';
 import { useAuth, UserStatus } from '@/hooks/use-auth';
 
 type VerificationStatus = 'pending' | 'approved' | 'rejected' | 'onHold';
@@ -88,6 +88,21 @@ export default function AdminVerificationsPage() {
     return () => unsubscribe();
   }, []);
 
+  const initializeTrustScore = async (farmerId: string) => {
+    const trustScoreRef = doc(db, 'trustScores', farmerId);
+    await setDoc(trustScoreRef, {
+      farmerId: farmerId,
+      profileVerified: true,
+      cropHistoryScore: 0,
+      transactionReliability: 30, // Start with full points
+      buyerRatingsAvg: 0,
+      financialBehavior: 0, // Requires integration with payments
+      timelinessScore: 20, // Start with full points
+      trustScore: 20, // Initial score for verification
+      lastUpdated: Timestamp.now(),
+    }, { merge: true });
+  }
+
   const handleStatusChange = async (newStatus: VerificationStatus, reason?: string) => {
     if (!selectedVerification) return;
 
@@ -97,12 +112,14 @@ export default function AdminVerificationsPage() {
         await updateDoc(verificationDocRef, { status: newStatus, adminComments: reason || null });
         
         let userStatus: UserStatus;
-        if (newStatus === 'approved') userStatus = 'Verified';
+        if (newStatus === 'approved') {
+            userStatus = 'Verified';
+            await initializeTrustScore(selectedVerification.userId);
+        }
         else if (newStatus === 'rejected') userStatus = 'Rejected';
         else if (newStatus === 'onHold') userStatus = 'On Hold';
         else userStatus = 'Pending';
         
-        // Use the stored userId (auth UID) to update the user document
         await updateUserStatus(selectedVerification.userId, userStatus, reason);
 
         toast({
@@ -118,7 +135,6 @@ export default function AdminVerificationsPage() {
         });
     }
 
-    // Close all dialogs
     setSelectedVerification(null);
     setShowOnHoldDialog(false);
     setShowRejectionDialog(false);

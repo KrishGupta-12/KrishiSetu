@@ -14,6 +14,7 @@ import {
   MailWarning,
   XCircle,
   Bot,
+  MessageSquareWarning,
 } from 'lucide-react';
 import { RouteGuard } from '@/components/route-guard';
 import { MainNav, NavItem } from '@/components/main-nav';
@@ -47,7 +48,8 @@ const navItems: NavItem[] = [
   { href: '/farmer/verification', title: 'Verification', icon: UserCheck },
   { href: '/farmer/crop-doctor', title: 'Crop Doctor', icon: Leaf },
   { href: '/farmer/produce', title: 'My Produce', icon: Tractor },
-  { href: '/farmer/requests', title: 'Incoming Requests', icon: PackageCheck },
+  { href: '/farmer/requests', title: 'Incoming Orders', icon: PackageCheck },
+  { href: '/farmer/disputes', title: 'Disputes', icon: MessageSquareWarning },
   { href: '/farmer/community', title: 'Community', icon: MessageSquare },
 ];
 

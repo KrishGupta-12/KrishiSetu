@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -46,7 +47,7 @@ import { useToast } from '@/hooks/use-toast';
 import type { UserRole, UserStatus, User } from '@/hooks/use-auth';
 import { Input } from '@/components/ui/input';
 import { db } from '@/lib/firebase';
-import { collection, onSnapshot, doc, updateDoc } from 'firebase/firestore';
+import { collection, onSnapshot, doc, updateDoc, query, getDocs } from 'firebase/firestore';
 
 
 type UserFilter = {
@@ -55,19 +56,36 @@ type UserFilter = {
     search: string;
 }
 
+interface TrustScore {
+    trustScore: number;
+}
+
 export default function AdminUsersPage() {
     const [users, setUsers] = useState<User[]>([]);
+    const [trustScores, setTrustScores] = useState<Record<string, number>>({});
     const [editingUser, setEditingUser] = useState<User | null>(null);
     const [selectedRole, setSelectedRole] = useState<UserRole | undefined>();
     const { toast } = useToast();
     const [filters, setFilters] = useState<UserFilter>({ role: 'all', status: 'all', search: '' });
 
      useEffect(() => {
-        const unsubscribe = onSnapshot(collection(db, 'users'), (snapshot) => {
+        const usersUnsubscribe = onSnapshot(collection(db, 'users'), (snapshot) => {
             const usersData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as User));
             setUsers(usersData);
         });
-        return () => unsubscribe();
+        
+        const trustScoresUnsubscribe = onSnapshot(collection(db, 'trustScores'), (snapshot) => {
+            const scoresData: Record<string, number> = {};
+            snapshot.docs.forEach(doc => {
+                scoresData[doc.id] = (doc.data() as TrustScore).trustScore;
+            });
+            setTrustScores(scoresData);
+        });
+
+        return () => {
+            usersUnsubscribe();
+            trustScoresUnsubscribe();
+        }
     }, []);
 
     const handleEditUser = (user: User) => {
@@ -167,9 +185,9 @@ export default function AdminUsersPage() {
                   <Badge variant={user.role === 'admin' ? 'destructive' : 'secondary'} className="capitalize">{user.role}</Badge>
                 </TableCell>
                 <TableCell>
-                  {user.trustScore !== null && user.trustScore !== undefined ? (
+                  {user.role === 'farmer' && trustScores[user.id] !== undefined ? (
                      <div className="flex items-center gap-1">
-                        {user.trustScore}
+                        {trustScores[user.id]}
                         <Star className="h-4 w-4 text-yellow-400 fill-yellow-400" />
                      </div>
                   ): 'N/A'}

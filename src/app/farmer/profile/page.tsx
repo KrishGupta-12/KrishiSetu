@@ -93,12 +93,12 @@ export default function ProfilePage() {
   
   const trustScoreComponents = useMemo(() => {
       if (!trustScore) return [];
+      const buyerRatingScore = (trustScore.buyerRatingsAvg / 5) * 20;
       return [
           { score: trustScore.profileVerified ? 20 : 0, max: 20, label: "Profile Verification" },
-          { score: trustScore.cropHistoryScore, max: 15, label: "Crop History" },
-          { score: trustScore.transactionReliability, max: 20, label: "Transaction Reliability" },
-          { score: trustScore.buyerRatingsAvg * 2, max: 10, label: "Buyer Ratings" }, // Assuming rating is out of 5
-          { score: trustScore.financialBehavior, max: 15, label: "Financial Behavior" },
+          { score: trustScore.cropHistoryScore, max: 10, label: "Crop History" },
+          { score: trustScore.transactionReliability, max: 30, label: "Transaction Reliability" },
+          { score: buyerRatingScore, max: 20, label: "Buyer Ratings" },
           { score: trustScore.timelinessScore, max: 20, label: "Timeliness & Accuracy" },
       ]
   }, [trustScore]);
@@ -188,7 +188,7 @@ export default function ProfilePage() {
                                 />
                             </svg>
                             <div className="absolute inset-0 flex items-center justify-center">
-                                <span className="text-3xl font-bold">{trustScore.trustScore}</span>
+                                <span className="text-3xl font-bold">{Math.round(trustScore.trustScore)}</span>
                             </div>
                         </div>
 
@@ -197,7 +197,7 @@ export default function ProfilePage() {
                                 <div key={value.label}>
                                     <div className="flex justify-between text-xs mb-1">
                                         <span className="text-muted-foreground">{value.label}</span>
-                                        <span>{value.score}/{value.max}</span>
+                                        <span>{Math.round(value.score)}/{value.max}</span>
                                     </div>
                                     <Progress value={(value.score / value.max) * 100} className="h-2"/>
                                 </div>
@@ -205,7 +205,7 @@ export default function ProfilePage() {
                         </div>
                        </>
                    ) : (
-                       <p className="text-muted-foreground text-center py-8">Trust score not available yet.</p>
+                       <p className="text-muted-foreground text-center py-8">Trust score not available yet. Complete verification to get started.</p>
                    )}
                 </CardContent>
             </Card>

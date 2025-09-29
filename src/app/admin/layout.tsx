@@ -8,6 +8,7 @@ import {
   BarChart4,
   ShieldAlert,
   UserCheck,
+  MessageSquareWarning,
 } from 'lucide-react';
 import { RouteGuard } from '@/components/route-guard';
 import { MainNav, NavItem } from '@/components/main-nav';
@@ -24,6 +25,7 @@ export default function AdminLayout({
   children: React.ReactNode;
 }) {
   const [pendingVerifications, setPendingVerifications] = useState(0);
+  const [openDisputes, setOpenDisputes] = useState(0);
 
   useEffect(() => {
     const verificationsQuery = query(
@@ -31,11 +33,22 @@ export default function AdminLayout({
       where('status', '==', 'pending')
     );
 
-    const unsubscribe = onSnapshot(verificationsQuery, (snapshot) => {
+    const unsubscribeVerifications = onSnapshot(verificationsQuery, (snapshot) => {
       setPendingVerifications(snapshot.size);
     });
+    
+    const disputesQuery = query(
+      collection(db, 'disputes'),
+      where('status', '==', 'open')
+    );
+    const unsubscribeDisputes = onSnapshot(disputesQuery, (snapshot) => {
+        setOpenDisputes(snapshot.size);
+    });
 
-    return () => unsubscribe();
+    return () => {
+        unsubscribeVerifications();
+        unsubscribeDisputes();
+    }
   }, []);
 
   const navItems: NavItem[] = [
@@ -48,6 +61,12 @@ export default function AdminLayout({
       badge: pendingVerifications > 0 ? String(pendingVerifications) : undefined,
     },
     { href: '/admin/listings', title: 'Produce Listings', icon: ShoppingBasket },
+    { 
+      href: '/admin/disputes', 
+      title: 'Disputes', 
+      icon: MessageSquareWarning,
+      badge: openDisputes > 0 ? String(openDisputes) : undefined,
+    },
     { href: '/admin/alerts', title: 'Push Alerts', icon: ShieldAlert },
     { href: '/admin/analytics', title: 'Analytics', icon: BarChart4 },
   ];
