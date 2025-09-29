@@ -12,11 +12,14 @@ export interface Produce {
   price: string;
   photoUrl: string;
   photoHint: string;
+  status: 'Available' | 'Reserved' | 'Sold';
 }
 
 interface ProduceContextType {
   produceListings: Produce[];
   addProduce: (produce: Omit<Produce, 'id'>) => void;
+  updateProduce: (id: string, updates: Partial<Omit<Produce, 'id'>>) => void;
+  deleteProduce: (id: string) => void;
 }
 
 export const ProduceContext = createContext<ProduceContextType | undefined>(undefined);
@@ -31,6 +34,7 @@ const initialProduce: Produce[] = [
         price: 'Rs. 25/kg',
         photoUrl: PlaceHolderImages.find(p => p.id === 'produce-1')?.imageUrl || '',
         photoHint: PlaceHolderImages.find(p => p.id === 'produce-1')?.imageHint || 'tomatoes',
+        status: 'Available',
     },
     {
         id: 'prod-2',
@@ -41,6 +45,18 @@ const initialProduce: Produce[] = [
         price: 'Rs. 10/cob',
         photoUrl: PlaceHolderImages.find(p => p.id === 'produce-2')?.imageUrl || '',
         photoHint: PlaceHolderImages.find(p => p.id === 'produce-2')?.imageHint || 'corn',
+        status: 'Available',
+    },
+     {
+        id: 'prod-3',
+        farmerId: 'farmer-1',
+        farmerName: 'Ramesh Kumar',
+        cropName: 'Wheat',
+        quantity: '1 quintal',
+        price: 'Rs. 20/kg',
+        photoUrl: PlaceHolderImages.find(p => p.id === 'produce-3')?.imageUrl || '',
+        photoHint: PlaceHolderImages.find(p => p.id === 'produce-3')?.imageHint || 'wheat',
+        status: 'Sold',
     },
 ];
 
@@ -51,9 +67,17 @@ export const ProduceProvider = ({ children }: { children: ReactNode }) => {
     const newProduce = { ...produce, id: `prod-${Date.now()}` };
     setProduceListings(prev => [newProduce, ...prev]);
   };
+  
+  const updateProduce = (id: string, updates: Partial<Omit<Produce, 'id'>>) => {
+      setProduceListings(prev => prev.map(p => p.id === id ? {...p, ...updates} : p));
+  }
+  
+  const deleteProduce = (id: string) => {
+      setProduceListings(prev => prev.filter(p => p.id !== id));
+  }
 
   return (
-    <ProduceContext.Provider value={{ produceListings, addProduce }}>
+    <ProduceContext.Provider value={{ produceListings, addProduce, updateProduce, deleteProduce }}>
       {children}
     </ProduceContext.Provider>
   );

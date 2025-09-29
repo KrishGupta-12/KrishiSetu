@@ -5,6 +5,7 @@ import {
   User,
   Leaf,
   Tractor,
+  MessageSquare,
 } from 'lucide-react';
 
 import { RouteGuard } from '@/components/route-guard';
@@ -21,6 +22,7 @@ const navItems: NavItem[] = [
   { href: '/farmer/profile', title: 'My Profile', icon: User },
   { href: '/farmer/crop-doctor', title: 'Crop Doctor', icon: Leaf },
   { href: '/farmer/produce', title: 'My Produce', icon: Tractor },
+  { href: '/farmer/community', title: 'Community', icon: MessageSquare },
 ];
 
 export default function FarmerLayout({

@@ -4,7 +4,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import * as z from 'zod';
 import Image from 'next/image';
-import { useProduce } from '@/hooks/use-produce';
+import { useState } from 'react';
+import { useProduce, Produce } from '@/hooks/use-produce';
 import { useAuth } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
@@ -35,6 +36,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { Badge } from '@/components/ui/badge';
+import { MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 
 const produceSchema = z.object({
   cropName: z.string().min(1, 'Please select a crop.'),
@@ -43,15 +52,16 @@ const produceSchema = z.object({
 });
 
 const availableCrops = [
-  { name: 'Tomatoes', imageId: 'produce-1' },
-  { name: 'Corn', imageId: 'produce-2' },
-  { name: 'Wheat', imageId: 'produce-3' },
+  { name: 'Tomatoes', imageId: 'produce-1', marketPrice: 'Rs. 22/kg' },
+  { name: 'Corn', imageId: 'produce-2', marketPrice: 'Rs. 8/cob' },
+  { name: 'Wheat', imageId: 'produce-3', marketPrice: 'Rs. 18/kg' },
 ];
 
 export default function ProducePage() {
   const { user } = useAuth();
-  const { produceListings, addProduce } = useProduce();
+  const { produceListings, addProduce, updateProduce, deleteProduce } = useProduce();
   const { toast } = useToast();
+  const [editingId, setEditingId] = useState<string | null>(null);
 
   const form = useForm<z.infer<typeof produceSchema>>({
     resolver: zodResolver(produceSchema),
@@ -68,7 +78,7 @@ export default function ProducePage() {
     const selectedCrop = availableCrops.find(c => c.name === values.cropName);
     const photo = PlaceHolderImages.find(p => p.id === selectedCrop?.imageId);
 
-    addProduce({
+    const produceData = {
       farmerId: user.id,
       farmerName: user.name || 'Demo Farmer',
       cropName: values.cropName,
@@ -76,13 +86,36 @@ export default function ProducePage() {
       price: values.price,
       photoUrl: photo?.imageUrl || '',
       photoHint: photo?.imageHint || '',
-    });
-
-    toast({
-      title: 'Listing Added',
-      description: `${values.cropName} has been added to the marketplace.`,
-    });
+      status: 'Available' as Produce['status'],
+    };
+    
+    if (editingId) {
+      updateProduce(editingId, produceData);
+      toast({ title: 'Listing Updated', description: `${values.cropName} has been updated.` });
+      setEditingId(null);
+    } else {
+      addProduce(produceData);
+      toast({ title: 'Listing Added', description: `${values.cropName} has been added.` });
+    }
+    
     form.reset();
+  }
+
+  const handleEdit = (listing: Produce) => {
+    setEditingId(listing.id);
+    form.setValue('cropName', listing.cropName);
+    form.setValue('quantity', listing.quantity);
+    form.setValue('price', listing.price);
+  };
+  
+  const handleCancelEdit = () => {
+    setEditingId(null);
+    form.reset();
+  }
+
+  const handleDelete = (id: string) => {
+    deleteProduce(id);
+    toast({ variant: 'destructive', title: 'Listing Removed', description: 'The produce listing has been removed.' });
   }
 
   const farmerListings = produceListings.filter(p => p.farmerId === user?.id);
@@ -99,9 +132,9 @@ export default function ProducePage() {
         <div className="lg:col-span-2">
           <Card>
             <CardHeader>
-              <CardTitle>Add New Listing</CardTitle>
+              <CardTitle>{editingId ? 'Edit Listing' : 'Add New Listing'}</CardTitle>
               <CardDescription>
-                Fill in the details to list your produce.
+                {editingId ? 'Update the details of your produce.' : 'Fill in the details to list your produce.'}
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -113,7 +146,7 @@ export default function ProducePage() {
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel>Crop Name</FormLabel>
-                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <Select onValueChange={field.onChange} value={field.value}>
                           <FormControl>
                             <SelectTrigger>
                               <SelectValue placeholder="Select a crop to list" />
@@ -152,10 +185,18 @@ export default function ProducePage() {
                           <Input placeholder="e.g., Rs. 25/kg" {...field} />
                         </FormControl>
                         <FormMessage />
+                         {form.watch('cropName') && (
+                            <p className="text-xs text-muted-foreground">
+                                Market price: {availableCrops.find(c => c.name === form.watch('cropName'))?.marketPrice}
+                            </p>
+                         )}
                       </FormItem>
                     )}
                   />
-                  <Button type="submit" className="w-full">Add Listing</Button>
+                  <div className="flex gap-2">
+                    {editingId && <Button type="button" variant="outline" onClick={handleCancelEdit} className="w-full">Cancel</Button>}
+                    <Button type="submit" className="w-full">{editingId ? 'Update Listing' : 'Add Listing'}</Button>
+                  </div>
                 </form>
               </Form>
             </CardContent>
@@ -172,7 +213,9 @@ export default function ProducePage() {
                   <TableRow>
                     <TableHead>Crop</TableHead>
                     <TableHead>Quantity</TableHead>
-                    <TableHead className="text-right">Price</TableHead>
+                    <TableHead>Price</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -184,12 +227,35 @@ export default function ProducePage() {
                           {listing.cropName}
                         </TableCell>
                         <TableCell>{listing.quantity}</TableCell>
-                        <TableCell className="text-right">{listing.price}</TableCell>
+                        <TableCell>{listing.price}</TableCell>
+                        <TableCell>
+                           <Badge variant={
+                             listing.status === 'Available' ? 'outline' : 
+                             listing.status === 'Sold' ? 'destructive' : 'secondary'
+                           }>{listing.status}</Badge>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button size="icon" variant="ghost">
+                                <MoreHorizontal className="h-4 w-4" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent>
+                              <DropdownMenuItem onSelect={() => handleEdit(listing)}>
+                                <Pencil className="mr-2 h-4 w-4" /> Edit
+                              </DropdownMenuItem>
+                              <DropdownMenuItem onSelect={() => handleDelete(listing.id)} className="text-destructive">
+                                <Trash2 className="mr-2 h-4 w-4" /> Delete
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </TableCell>
                       </TableRow>
                     ))
                   ) : (
                     <TableRow>
-                      <TableCell colSpan={3} className="h-24 text-center">
+                      <TableCell colSpan={5} className="h-24 text-center">
                         You have no active listings.
                       </TableCell>
                     </TableRow>

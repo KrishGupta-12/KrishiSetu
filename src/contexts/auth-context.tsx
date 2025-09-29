@@ -76,6 +76,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = () => {
     sessionStorage.removeItem('krishisetu-user');
+    sessionStorage.removeItem('crop-doctor-history');
     setUser(null);
     router.push('/');
   };
