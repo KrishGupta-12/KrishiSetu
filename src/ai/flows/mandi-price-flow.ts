@@ -3,14 +3,17 @@
  * @fileOverview A Genkit flow to fetch real-time Mandi (market) prices for agricultural commodities.
  *
  * - getMarketData - A function that fetches market data and provides a price forecast.
- * - MarketDataInput - The input type (currently empty).
+ * - MarketDataInput - The input type for the getMarketData function.
  * - MarketDataOutput - The return type for the getMarketData function.
  */
 
 import { ai } from '@/ai/genkit';
 import { z } from 'zod';
 
-const MarketDataInputSchema = z.object({});
+const MarketDataInputSchema = z.object({
+  unitPrice: z.number().optional().describe("The farmer's selling price per unit."),
+  unitSize: z.number().optional().describe("The size of the unit in kg."),
+});
 export type MarketDataInput = z.infer<typeof MarketDataInputSchema>;
 
 const PriceInfoSchema = z.object({
@@ -19,6 +22,7 @@ const PriceInfoSchema = z.object({
   max_price: z.number().describe('The maximum price observed in the market.'),
   modal_price: z.number().describe('The most frequently observed price in the market.'),
   forecast: z.enum(['up', 'down', 'stable']).describe('A simple price forecast for the next period.'),
+  price_difference_percentage: z.number().optional().describe('The percentage difference between the farmer\'s price and the modal market price per kg.'),
 });
 
 const MarketDataOutputSchema = z.object({
@@ -75,9 +79,18 @@ const prompt = ai.definePrompt({
     - If max_price is more than 20% higher than modal_price, forecast 'up'.
     - If min_price is more than 20% lower than modal_price, forecast 'down'.
     - Otherwise, forecast 'stable'.
+    
+    {{#if unitPrice}}
+    Additionally, you have been given a farmer's price for a specific commodity.
+    The farmer's price per unit is {{unitPrice}} and the unit size is {{unitSize}} kg.
+    Calculate the farmer's price per kg.
+    Then, calculate the percentage difference between the farmer's per-kg price and the modal market price per kg.
+    Set this value in the 'price_difference_percentage' field for the relevant commodity. The formula is: ((farmer_price_per_kg - modal_price_per_kg) / modal_price_per_kg) * 100.
+    Round the result to a whole number.
+    {{/if}}
 
-    IMPORTANT: Do not perform any calculations or conversions on the price values themselves.
-    Return the prices as they are given by the tool, but as numbers instead of strings.
+    IMPORTANT: Do not perform any calculations or conversions on the price values themselves inside the main prices array.
+    Return the prices as they are given by the tool, but as numbers instead of strings. The conversion to per-kg for the main list will be handled later.
   `,
 });
 
@@ -87,9 +100,9 @@ const mandiPriceFlow = ai.defineFlow(
     inputSchema: MarketDataInputSchema,
     outputSchema: MarketDataOutputSchema,
   },
-  async () => {
+  async (input) => {
     try {
-      const { output } = await prompt({});
+      const { output } = await prompt(input);
       
       if (!output) {
         throw new Error('AI failed to generate market price analysis.');

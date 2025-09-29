@@ -61,7 +61,7 @@ import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { useOrders } from '@/hooks/use-inquiries';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { getMarketData } from '@/ai/flows/mandi-price-flow';
+import { getMarketData, MarketDataOutput } from '@/ai/flows/mandi-price-flow';
 
 
 const cartItemSchema = z.object({
@@ -115,7 +115,7 @@ export default function BuyerDashboard() {
   const [cart, setCart] = useState<CartItem[]>([]);
   const { toast } = useToast();
   const [isCartOpen, setIsCartOpen] = useState(false);
-  const [marketData, setMarketData] = useState<any>({});
+  const [marketData, setMarketData] = useState<MarketDataOutput | null>(null);
   const [loadingMarketData, setLoadingMarketData] = useState(true);
   const [itemQuantities, setItemQuantities] = useState<Record<string, number>>({});
   const cartRef = useRef<CartItem[]>([]);
@@ -142,7 +142,7 @@ export default function BuyerDashboard() {
     async function fetchMarketData() {
         try {
             setLoadingMarketData(true);
-            const data = await getMarketData();
+            const data = await getMarketData(); // Fetch general market data on load
             setMarketData(data);
         } catch (error) {
             console.error("Failed to fetch market data:", error);
@@ -339,15 +339,6 @@ export default function BuyerDashboard() {
 
     return result;
   }, [produceListings, searchTerm, filters, sort]);
-
-  const getPriceDifference = (price: number, cropName: string, unitSize: number) => {
-    const marketPriceInfo = marketData.prices?.find((p: any) => p.commodity === cropName);
-    if (!marketPriceInfo) return null;
-    const marketPrice = marketPriceInfo.modal_price; // This is per kg from the flow
-    const unitPricePerKg = price / unitSize; 
-    const diff = ((unitPricePerKg - marketPrice) / marketPrice) * 100;
-    return diff.toFixed(0);
-  };
   
   const uniqueCropTypes = [...new Set(produceListings.map(p => p.cropName))];
   const watchDeliveryMode = form.watch('deliveryMode');
@@ -505,8 +496,9 @@ export default function BuyerDashboard() {
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
         {filteredAndSortedProduce.map((produce) => {
           const pricePerKg = produce.unitPrice / produce.unitSize;
-          const marketPriceDiff = getPriceDifference(produce.unitPrice, produce.cropName, produce.unitSize);
-          const forecast = marketData.prices?.find((p:any) => p.commodity === produce.cropName)?.forecast || 'stable';
+          const marketPriceInfo = marketData?.prices?.find((p:any) => p.commodity === produce.cropName);
+          const marketPriceDiff = marketPriceInfo?.price_difference_percentage;
+          const forecast = marketPriceInfo?.forecast || 'stable';
           const score = produce.farmerTrustScore;
           const quantity = itemQuantities[produce.id] || 1;
 
@@ -538,8 +530,8 @@ export default function BuyerDashboard() {
                   <div>
                     <p className="text-lg font-semibold text-primary">Rs. {produce.unitPrice} / {produce.unitDescription}</p>
                     <p className="text-sm font-medium text-muted-foreground">(Rs. {pricePerKg.toFixed(2)}/kg)</p>
-                     {marketPriceDiff && !loadingMarketData && <p className={`text-xs ${parseFloat(marketPriceDiff) > 0 ? 'text-red-500' : 'text-green-600'}`}>
-                        {parseFloat(marketPriceDiff) > 0 ? `+${marketPriceDiff}` : marketPriceDiff}% vs market avg/kg
+                     {marketPriceDiff !== undefined && !loadingMarketData && <p className={`text-xs ${marketPriceDiff > 0 ? 'text-red-500' : 'text-green-600'}`}>
+                        {marketPriceDiff > 0 ? `+${marketPriceDiff}` : marketPriceDiff}% vs market avg/kg
                      </p>}
                   </div>
                   <div className="flex items-center gap-1 text-sm text-muted-foreground">
