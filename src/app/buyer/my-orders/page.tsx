@@ -1,10 +1,10 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
@@ -18,117 +18,79 @@ import {
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Download } from 'lucide-react';
+import { Download, CreditCard, X } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
+  DialogClose,
 } from '@/components/ui/dialog';
 import { Invoice } from '@/components/invoice';
 import type { Order } from '@/components/invoice';
-
-const initialOrders: Order[] = [
-  {
-    invoiceNumber: 'INV-2025-0001',
-    orderId: 'ORD-987654',
-    date: '2025-09-29',
-    buyer: {
-      name: 'Priya Sharma',
-      id: 'BUY-12345',
-      contact: '+91 9876543210',
-      email: 'buyer@krishisetu.com',
-      address: '123, Urban Heights, Mumbai, Maharashtra, 400001',
-    },
-    farmer: {
-      name: 'Ramesh Kumar',
-      id: 'FARM-67890',
-      contact: '+91 9123456789',
-      village: 'Pune, Maharashtra',
-    },
-    items: [
-      {
-        id: '1',
-        crop: 'Tomatoes',
-        quantity: '20 kg',
-        unitPrice: 25,
-        total: 500,
-      },
-      {
-        id: '2',
-        crop: 'Wheat',
-        quantity: '50 kg',
-        unitPrice: 20,
-        total: 1000,
-      },
-    ],
-    deliveryCharges: 150,
-    payment: {
-      mode: 'Online (UPI)',
-      transactionId: 'TXN123456789',
-      status: 'Successful',
-    },
-    deliveryDate: '2025-10-01',
-    notes: 'Buyer can track order via KrishiSetu app.',
-  },
-  {
-    invoiceNumber: 'INV-2025-0002',
-    orderId: 'ORD-987655',
-    date: '2025-09-28',
-    buyer: {
-      name: 'Priya Sharma',
-      id: 'BUY-12345',
-      contact: '+91 9876543210',
-      email: 'buyer@krishisetu.com',
-      address: '123, Urban Heights, Mumbai, Maharashtra, 400001',
-    },
-    farmer: {
-      name: 'Sita Devi',
-      id: 'FARM-12345',
-      contact: '+91 9988776655',
-      village: 'Nashik, Maharashtra',
-    },
-    items: [
-      {
-        id: '1',
-        crop: 'Corn',
-        quantity: '100 cobs',
-        unitPrice: 10,
-        total: 1000,
-      },
-    ],
-    deliveryCharges: 0,
-    payment: {
-      mode: 'Cash on Pickup',
-      transactionId: 'N/A',
-      status: 'Pending',
-    },
-    deliveryDate: '2025-09-30',
-    notes: 'Self-pickup from the farm.',
-  },
-];
+import { useInquiries } from '@/hooks/use-inquiries';
+import { useAuth } from '@/hooks/use-auth';
 
 export default function MyOrdersPage() {
-  const [orders] = useState<Order[]>(initialOrders);
+  const { inquiries } = useInquiries();
+  const { user } = useAuth();
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
+
+  // Combine inquiries into a format usable by the order/invoice system
+  const orders: Order[] = inquiries
+    .filter(inq => inq.buyerId === user?.id && (inq.status === 'Accepted' || inq.status === 'Paid'))
+    .map(inquiry => ({
+      invoiceNumber: `INV-${inquiry.id.split('-')[1]}`,
+      orderId: inquiry.id,
+      date: new Date().toISOString().split('T')[0], // Or a date from inquiry if available
+      buyer: {
+        name: inquiry.buyerName,
+        id: inquiry.buyerId,
+        contact: inquiry.phone,
+        email: user?.email || '',
+        address: inquiry.deliveryAddress || 'Self-pickup',
+      },
+      // This is a simplification; in a real app you'd fetch farmer details
+      farmer: {
+        name: inquiry.items[0]?.farmerName || 'N/A',
+        id: `FARM-${inquiry.items[0]?.farmerName.replace(/\s+/g, '')}`,
+        contact: 'N/A',
+        village: 'N/A',
+      },
+      items: inquiry.items.map((item, index) => ({
+        id: item.produceId,
+        crop: item.cropName,
+        quantity: `${item.requestedQuantity} of ${item.quantity}`,
+        unitPrice: parseFloat(item.price.replace(/Rs.\s?/, '').split('/')[0]),
+        total: parseFloat(item.price.replace(/Rs.\s?/, '').split('/')[0]) * item.requestedQuantity,
+      })),
+      deliveryCharges: inquiry.deliveryMethod === 'delivery' ? 150 : 0,
+      payment: {
+        mode: inquiry.status === 'Paid' ? 'Online (UPI)' : 'Pending',
+        transactionId: inquiry.status === 'Paid' ? `TXN${inquiry.id.split('-')[1]}` : 'N/A',
+        status: inquiry.status === 'Paid' ? 'Successful' : 'Awaiting Payment',
+      },
+      deliveryDate: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString().split('T')[0], // 3 days from now
+      notes: inquiry.deliveryMethod === 'pickup' ? 'Self-pickup from the farm.' : 'Buyer can track order via KrishiSetu app.',
+  }));
 
   const calculateTotalAmount = (order: Order) => {
     const subtotal = order.items.reduce((acc, item) => acc + item.total, 0);
     return subtotal + order.deliveryCharges;
   };
-  
+
   const handlePrint = () => {
     window.print();
-  }
+  };
 
   return (
     <>
       <div className="space-y-6">
         <div>
-            <h1 className="text-3xl font-bold tracking-tight">My Orders</h1>
-            <p className="text-muted-foreground">
-                View your order history and download invoices.
-            </p>
+          <h1 className="text-3xl font-bold tracking-tight">My Orders</h1>
+          <p className="text-muted-foreground">
+            View your order history, make payments, and download invoices.
+          </p>
         </div>
         <Card>
           <CardHeader>
@@ -143,14 +105,14 @@ export default function MyOrdersPage() {
                   <TableHead>Farmer</TableHead>
                   <TableHead>Total Amount</TableHead>
                   <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Invoice</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {orders.map((order) => (
+                {orders.length > 0 ? orders.map((order) => (
                   <TableRow key={order.orderId}>
                     <TableCell className="font-medium">{order.orderId}</TableCell>
-                    <TableCell>{order.date}</TableCell>
+                    <TableCell>{new Date(order.date).toLocaleDateString()}</TableCell>
                     <TableCell>{order.farmer.name}</TableCell>
                     <TableCell>Rs. {calculateTotalAmount(order).toFixed(2)}</TableCell>
                     <TableCell>
@@ -159,13 +121,28 @@ export default function MyOrdersPage() {
                       </Badge>
                     </TableCell>
                     <TableCell className="text-right">
-                      <Button variant="outline" size="sm" onClick={() => setSelectedOrder(order)}>
-                        <Download className="mr-2 h-4 w-4" />
-                        Download
-                      </Button>
+                      {order.payment.status === 'Awaiting Payment' ? (
+                        <Button asChild size="sm">
+                          <Link href={`/buyer/payment?orderId=${order.orderId}`}>
+                            <CreditCard className="mr-2 h-4 w-4" />
+                            Proceed to Pay
+                          </Link>
+                        </Button>
+                      ) : (
+                        <Button variant="outline" size="sm" onClick={() => setSelectedOrder(order)}>
+                          <Download className="mr-2 h-4 w-4" />
+                          Download Invoice
+                        </Button>
+                      )}
                     </TableCell>
                   </TableRow>
-                ))}
+                )) : (
+                  <TableRow>
+                    <TableCell colSpan={6} className="h-24 text-center">
+                      No accepted orders yet. Once a farmer accepts your inquiry, it will appear here.
+                    </TableCell>
+                  </TableRow>
+                )}
               </TableBody>
             </Table>
           </CardContent>
@@ -174,33 +151,41 @@ export default function MyOrdersPage() {
 
       <Dialog open={!!selectedOrder} onOpenChange={() => setSelectedOrder(null)}>
         <DialogContent className="max-w-4xl p-0">
+          <DialogHeader className="p-4 pb-0">
+            <DialogTitle className="sr-only">Invoice</DialogTitle>
+            <DialogClose className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground">
+              <X className="h-4 w-4" />
+              <span className="sr-only">Close</span>
+            </DialogClose>
+          </DialogHeader>
           <div className="printable-area p-8" id="invoice-content">
-             {selectedOrder && <Invoice order={selectedOrder} />}
+            {selectedOrder && <Invoice order={selectedOrder} />}
           </div>
-           <div className="p-6 border-t bg-gray-50 sm:rounded-b-lg no-print">
-                <Button onClick={handlePrint} className="w-full">
-                    Print / Save as PDF
-                </Button>
-            </div>
+          <div className="p-6 border-t bg-gray-50 sm:rounded-b-lg no-print">
+            <Button onClick={handlePrint} className="w-full">
+              Print / Save as PDF
+            </Button>
+          </div>
         </DialogContent>
       </Dialog>
       <style jsx global>{`
         @media print {
-            body * {
-                visibility: hidden;
-            }
-            .printable-area, .printable-area * {
-                visibility: visible;
-            }
-            .printable-area {
-                position: absolute;
-                left: 0;
-                top: 0;
-                width: 100%;
-            }
-            .no-print {
-                display: none;
-            }
+          body * {
+            visibility: hidden;
+          }
+          .printable-area,
+          .printable-area * {
+            visibility: visible;
+          }
+          .printable-area {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 100%;
+          }
+          .no-print {
+            display: none;
+          }
         }
       `}</style>
     </>

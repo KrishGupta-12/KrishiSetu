@@ -1,6 +1,7 @@
 'use client';
 
 import React, { createContext, useState, useContext, ReactNode } from 'react';
+import { useProduce } from '@/hooks/use-produce';
 
 // Define the shape of a single item in an inquiry
 export interface InquiryItem {
@@ -21,15 +22,15 @@ export interface Inquiry {
   deliveryMethod: 'pickup' | 'delivery';
   deliveryAddress?: string;
   items: InquiryItem[];
-  status: 'Pending' | 'Accepted' | 'Rejected';
+  status: 'Pending' | 'Accepted' | 'Rejected' | 'Paid';
   rejectionReason?: string;
 }
 
 // Define the context type
 interface InquiryContextType {
   inquiries: Inquiry[];
-  addInquiry: (inquiry: Omit<Inquiry, 'id'>) => void;
-  updateInquiryStatus: (inquiryId: string, status: 'Accepted' | 'Rejected', reason?: string) => void;
+  addInquiry: (inquiry: Omit<Inquiry, 'id' | 'status'>) => void;
+  updateInquiryStatus: (inquiryId: string, status: 'Accepted' | 'Rejected' | 'Paid', reason?: string) => void;
 }
 
 export const InquiryContext = createContext<InquiryContextType | undefined>(undefined);
@@ -39,13 +40,14 @@ const initialInquiries: Inquiry[] = [];
 
 export const InquiryProvider = ({ children }: { children: ReactNode }) => {
   const [inquiries, setInquiries] = useState<Inquiry[]>(initialInquiries);
+  const { updateProduce } = useProduce();
 
-  const addInquiry = (inquiry: Omit<Inquiry, 'id'>) => {
-    const newInquiry = { ...inquiry, id: `inq-${Date.now()}` };
+  const addInquiry = (inquiry: Omit<Inquiry, 'id' | 'status'>) => {
+    const newInquiry = { ...inquiry, id: `inq-${Date.now()}`, status: 'Pending' as const };
     setInquiries(prev => [newInquiry, ...prev]);
   };
 
-  const updateInquiryStatus = (inquiryId: string, status: 'Accepted' | 'Rejected', reason?: string) => {
+  const updateInquiryStatus = (inquiryId: string, status: 'Accepted' | 'Rejected' | 'Paid', reason?: string) => {
     setInquiries(prev =>
       prev.map(inq =>
         inq.id === inquiryId
@@ -57,6 +59,15 @@ export const InquiryProvider = ({ children }: { children: ReactNode }) => {
           : inq
       )
     );
+
+    if (status === 'Paid') {
+      const inquiry = inquiries.find(inq => inq.id === inquiryId);
+      if (inquiry) {
+        inquiry.items.forEach(item => {
+          updateProduce(item.produceId, { status: 'Sold' });
+        });
+      }
+    }
   };
 
   return (
@@ -73,5 +84,3 @@ export const useInquiries = () => {
   }
   return context;
 };
-
-    

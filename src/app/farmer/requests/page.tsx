@@ -8,7 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
-import { Check, X, PackageOpen, ThumbsDown, ThumbsUp, Truck, Warehouse, Phone, User } from 'lucide-react';
+import { Check, X, PackageOpen, ThumbsDown, ThumbsUp, Truck, Warehouse, Phone, User, CircleDollarSign } from 'lucide-react';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -52,7 +52,7 @@ export default function IncomingRequestsPage() {
         updateInquiryStatus(inquiryId, 'Accepted');
         toast({
             title: "Request Accepted",
-            description: "The buyer has been notified."
+            description: "The buyer has been notified to complete the payment."
         })
     }
 
@@ -72,7 +72,8 @@ export default function IncomingRequestsPage() {
     const getStatusBadge = (status: Inquiry['status']) => {
         switch(status) {
             case 'Pending': return <Badge variant="secondary">Pending</Badge>;
-            case 'Accepted': return <Badge variant="outline" className="bg-green-100 text-green-800 border-green-200">Accepted</Badge>;
+            case 'Accepted': return <Badge variant="outline" className="bg-yellow-100 text-yellow-800 border-yellow-200 flex items-center gap-1"><CircleDollarSign className="h-3 w-3" /> Awaiting Payment</Badge>;
+            case 'Paid': return <Badge variant="outline" className="bg-green-100 text-green-800 border-green-200">Paid</Badge>;
             case 'Rejected': return <Badge variant="destructive">Rejected</Badge>;
             default: return <Badge>{status}</Badge>;
         }
@@ -195,5 +196,3 @@ export default function IncomingRequestsPage() {
         </div>
     )
 }
-
-    
