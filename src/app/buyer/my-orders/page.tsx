@@ -6,6 +6,9 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import * as z from 'zod';
 import Link from 'next/link';
+import jsPDF from 'jspdf';
+import html2canvas from 'html2canvas';
+
 import {
   Card,
   CardContent,
@@ -28,7 +31,6 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
-  DialogClose,
   DialogTrigger,
   DialogFooter,
   DialogDescription,
@@ -41,84 +43,101 @@ import { Textarea } from '@/components/ui/textarea';
 import { db } from '@/lib/firebase';
 import { addDoc, collection, serverTimestamp, Timestamp } from 'firebase/firestore';
 
-
 const reviewSchema = z.object({
-    rating: z.number().min(1).max(5),
-    comment: z.string().optional(),
-})
+  rating: z.number().min(1).max(5),
+  comment: z.string().optional(),
+});
 
 const disputeSchema = z.object({
-    reason: z.string().min(20, "Please provide a detailed reason for the dispute (min. 20 characters)."),
-})
+  reason: z.string().min(20, 'Please provide a detailed reason for the dispute (min. 20 characters).'),
+});
 
 export default function MyOrdersPage() {
   const { orders } = useOrders();
   const { user } = useAuth() as { user: User };
   const { toast } = useToast();
-  const [selectedOrderForInvoice, setSelectedOrderForInvoice] = useState<Order | null>(null);
   const [selectedOrderForReview, setSelectedOrderForReview] = useState<Order | null>(null);
   const [selectedOrderForDispute, setSelectedOrderForDispute] = useState<Order | null>(null);
-  
+
   const reviewForm = useForm<z.infer<typeof reviewSchema>>({ resolver: zodResolver(reviewSchema), defaultValues: { rating: 0 } });
   const disputeForm = useForm<z.infer<typeof disputeSchema>>({ resolver: zodResolver(disputeSchema) });
 
-  const handlePrint = () => {
-    window.print();
+  const handleDownloadInvoice = async (order: Order) => {
+    const invoiceElement = document.createElement('div');
+    invoiceElement.style.position = 'absolute';
+    invoiceElement.style.left = '-9999px';
+    document.body.appendChild(invoiceElement);
+
+    const ReactDOM = await import('react-dom');
+    ReactDOM.render(<Invoice order={order} user={user} />, invoiceElement);
+
+    const canvas = await html2canvas(invoiceElement.children[0] as HTMLElement, {
+      scale: 2,
+      useCORS: true,
+    });
+
+    const imgData = canvas.toDataURL('image/png');
+    const pdf = new jsPDF('p', 'mm', 'a4');
+    const pdfWidth = pdf.internal.pageSize.getWidth();
+    const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
+    pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
+    pdf.save(`invoice-${order.id.substring(0, 8)}.pdf`);
+
+    document.body.removeChild(invoiceElement);
   };
 
   const handleReviewSubmit = async (values: z.infer<typeof reviewSchema>) => {
     if (!user || !selectedOrderForReview) return;
-    
+
     await addDoc(collection(db, 'reviews'), {
-        buyerId: user.id,
-        buyerName: user.name,
-        farmerId: selectedOrderForReview.farmerId,
-        orderId: selectedOrderForReview.id,
-        rating: values.rating,
-        comment: values.comment,
-        createdAt: serverTimestamp(),
+      buyerId: user.id,
+      buyerName: user.name,
+      farmerId: selectedOrderForReview.farmerId,
+      orderId: selectedOrderForReview.id,
+      rating: values.rating,
+      comment: values.comment,
+      createdAt: serverTimestamp(),
     });
-    
-    // In a real app, a cloud function would listen to new reviews and update the trust score.
-    // Here we just toast.
-    
-    toast({ title: "Review Submitted!", description: "Thank you for your feedback." });
+
+    toast({ title: 'Review Submitted!', description: 'Thank you for your feedback.' });
     setSelectedOrderForReview(null);
     reviewForm.reset();
-  }
+  };
 
   const handleDisputeSubmit = async (values: z.infer<typeof disputeSchema>) => {
-     if (!user || !selectedOrderForDispute) return;
-     
-     await addDoc(collection(db, 'disputes'), {
-         orderId: selectedOrderForDispute.id,
-         buyerId: user.id,
-         farmerId: selectedOrderForDispute.farmerId,
-         status: 'open',
-         reason: values.reason,
-         conversation: [{
-             senderId: user.id,
-             senderName: user.name,
-             message: values.reason,
-             timestamp: Timestamp.now(),
-         }],
-         createdAt: serverTimestamp(),
-     });
-     
-     toast({ title: "Dispute Raised", description: "The dispute has been filed. The farmer and admin have been notified." });
-     setSelectedOrderForDispute(null);
-     disputeForm.reset();
-  }
+    if (!user || !selectedOrderForDispute) return;
+
+    await addDoc(collection(db, 'disputes'), {
+      orderId: selectedOrderForDispute.id,
+      buyerId: user.id,
+      farmerId: selectedOrderForDispute.farmerId,
+      status: 'open',
+      reason: values.reason,
+      conversation: [
+        {
+          senderId: user.id,
+          senderName: user.name,
+          message: values.reason,
+          timestamp: Timestamp.now(),
+        },
+      ],
+      createdAt: serverTimestamp(),
+    });
+
+    toast({ title: 'Dispute Raised', description: 'The dispute has been filed. The farmer and admin have been notified.' });
+    setSelectedOrderForDispute(null);
+    disputeForm.reset();
+  };
 
   const getStatusBadge = (status: Order['status']) => {
-      switch(status) {
-          case 'pending': return <Badge variant="secondary">Pending Farmer Confirmation</Badge>;
-          case 'confirmed': return <Badge variant="outline" className="bg-yellow-100 text-yellow-800 border-yellow-200">Awaiting Payment</Badge>;
-          case 'delivered': return <Badge className="bg-green-100 text-green-800 border-green-200">Delivered</Badge>;
-          case 'cancelled': return <Badge variant="destructive">Cancelled</Badge>;
-          default: return <Badge>{status}</Badge>;
-      }
-  }
+    switch (status) {
+      case 'pending': return <Badge variant="secondary">Pending Farmer Confirmation</Badge>;
+      case 'confirmed': return <Badge variant="outline" className="bg-yellow-100 text-yellow-800 border-yellow-200">Awaiting Payment</Badge>;
+      case 'delivered': return <Badge className="bg-green-100 text-green-800 border-green-200">Delivered</Badge>;
+      case 'cancelled': return <Badge variant="destructive">Cancelled</Badge>;
+      default: return <Badge>{status}</Badge>;
+    }
+  };
 
   return (
     <>
@@ -166,7 +185,7 @@ export default function MyOrdersPage() {
                       )}
                       {order.status === 'delivered' && (
                         <>
-                          <Button variant="outline" size="sm" onClick={() => setSelectedOrderForInvoice(order)}>
+                          <Button variant="outline" size="sm" onClick={() => handleDownloadInvoice(order)}>
                             <Download className="mr-2 h-4 w-4" />
                             Invoice
                           </Button>
@@ -177,10 +196,10 @@ export default function MyOrdersPage() {
                         </>
                       )}
                       {order.status !== 'pending' && order.status !== 'cancelled' && (
-                          <Button variant="destructive" size="sm" onClick={() => setSelectedOrderForDispute(order)}>
-                            <MessageSquareWarning className="mr-2 h-4 w-4" />
-                            Dispute
-                          </Button>
+                        <Button variant="destructive" size="sm" onClick={() => setSelectedOrderForDispute(order)}>
+                          <MessageSquareWarning className="mr-2 h-4 w-4" />
+                          Dispute
+                        </Button>
                       )}
                     </TableCell>
                   </TableRow>
@@ -197,98 +216,57 @@ export default function MyOrdersPage() {
         </Card>
       </div>
 
-      <Dialog open={!!selectedOrderForInvoice} onOpenChange={() => setSelectedOrderForInvoice(null)}>
-        <DialogContent className="max-w-4xl p-0">
-          <DialogHeader className="p-4 pb-0">
-            <DialogTitle className="sr-only">Invoice</DialogTitle>
-            <DialogClose className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground">
-              <X className="h-4 w-4" />
-              <span className="sr-only">Close</span>
-            </DialogClose>
+      <Dialog open={!!selectedOrderForReview} onOpenChange={() => setSelectedOrderForReview(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Rate Farmer</DialogTitle>
+            <DialogDescription>Your feedback helps other buyers.</DialogDescription>
           </DialogHeader>
-          <div className="printable-area p-8" id="invoice-content">
-            {selectedOrderForInvoice && user && <Invoice order={selectedOrderForInvoice} user={user}/>}
-          </div>
-          <div className="p-6 border-t bg-gray-50 sm:rounded-b-lg no-print">
-            <Button onClick={handlePrint} className="w-full">
-              Print / Save as PDF
-            </Button>
-          </div>
+          <form onSubmit={reviewForm.handleSubmit(handleReviewSubmit)}>
+            <div className="py-4 space-y-4">
+              <div className="flex items-center justify-center gap-2">
+                {[1, 2, 3, 4, 5].map(star => (
+                  <Star
+                    key={star}
+                    className={`h-8 w-8 cursor-pointer transition-colors ${reviewForm.watch('rating') >= star ? 'text-yellow-400 fill-yellow-400' : 'text-gray-300'}`}
+                    onClick={() => reviewForm.setValue('rating', star)}
+                  />
+                ))}
+              </div>
+              <Textarea
+                placeholder="Add a comment (optional)..."
+                {...reviewForm.register('comment')}
+              />
+            </div>
+            <DialogFooter>
+              <Button type="submit" disabled={reviewForm.watch('rating') === 0}>Submit Review</Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
-      
-      <Dialog open={!!selectedOrderForReview} onOpenChange={() => setSelectedOrderForReview(null)}>
-          <DialogContent>
-              <DialogHeader>
-                  <DialogTitle>Rate Farmer</DialogTitle>
-                  <DialogDescription>Your feedback helps other buyers.</DialogDescription>
-              </DialogHeader>
-              <form onSubmit={reviewForm.handleSubmit(handleReviewSubmit)}>
-                  <div className="py-4 space-y-4">
-                      <div className="flex items-center justify-center gap-2">
-                        {[1,2,3,4,5].map(star => (
-                           <Star 
-                                key={star}
-                                className={`h-8 w-8 cursor-pointer transition-colors ${reviewForm.watch('rating') >= star ? 'text-yellow-400 fill-yellow-400' : 'text-gray-300'}`}
-                                onClick={() => reviewForm.setValue('rating', star)}
-                           />
-                        ))}
-                      </div>
-                      <Textarea
-                        placeholder="Add a comment (optional)..."
-                        {...reviewForm.register('comment')}
-                      />
-                  </div>
-                  <DialogFooter>
-                      <Button type="submit" disabled={reviewForm.watch('rating') === 0}>Submit Review</Button>
-                  </DialogFooter>
-              </form>
-          </DialogContent>
-      </Dialog>
-      
-      <Dialog open={!!selectedOrderForDispute} onOpenChange={() => setSelectedOrderForDispute(null)}>
-          <DialogContent>
-              <DialogHeader>
-                  <DialogTitle>Raise a Dispute</DialogTitle>
-                  <DialogDescription>Order ID: {selectedOrderForDispute?.id.substring(0, 8)}</DialogDescription>
-              </DialogHeader>
-              <form onSubmit={disputeForm.handleSubmit(handleDisputeSubmit)}>
-                   <div className="py-4">
-                       <Textarea 
-                            placeholder="Please describe the issue with your order in detail. e.g., quality issues, quantity mismatch, etc."
-                            className="min-h-[120px]"
-                            {...disputeForm.register('reason')}
-                       />
-                       {disputeForm.formState.errors.reason && <p className="text-sm font-medium text-destructive mt-2">{disputeForm.formState.errors.reason.message}</p>}
-                   </div>
-                   <DialogFooter>
-                       <Button variant="outline" onClick={() => setSelectedOrderForDispute(null)}>Cancel</Button>
-                       <Button type="submit" variant="destructive">Submit Dispute</Button>
-                   </DialogFooter>
-              </form>
-          </DialogContent>
-      </Dialog>
 
-      <style jsx global>{`
-        @media print {
-          body * {
-            visibility: hidden;
-          }
-          .printable-area,
-          .printable-area * {
-            visibility: visible;
-          }
-          .printable-area {
-            position: absolute;
-            left: 0;
-            top: 0;
-            width: 100%;
-          }
-          .no-print {
-            display: none;
-          }
-        }
-      `}</style>
+      <Dialog open={!!selectedOrderForDispute} onOpenChange={() => setSelectedOrderForDispute(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Raise a Dispute</DialogTitle>
+            <DialogDescription>Order ID: {selectedOrderForDispute?.id.substring(0, 8)}</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={disputeForm.handleSubmit(handleDisputeSubmit)}>
+            <div className="py-4">
+              <Textarea
+                placeholder="Please describe the issue with your order in detail. e.g., quality issues, quantity mismatch, etc."
+                className="min-h-[120px]"
+                {...disputeForm.register('reason')}
+              />
+              {disputeForm.formState.errors.reason && <p className="text-sm font-medium text-destructive mt-2">{disputeForm.formState.errors.reason.message}</p>}
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setSelectedOrderForDispute(null)}>Cancel</Button>
+              <Button type="submit" variant="destructive">Submit Dispute</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

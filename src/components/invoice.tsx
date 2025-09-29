@@ -99,7 +99,7 @@ export function Invoice({ order, user }: InvoiceProps) {
                     </TableRow>
                     <TableRow>
                         <TableCell className="text-gray-600">GST/Taxes</TableCell>
-                        <TableCell className="text-right font-medium">Rs. {order.taxAmount.toFixed(2)}</TableCell>WELCOME
+                        <TableCell className="text-right font-medium">Rs. {order.taxAmount.toFixed(2)}</TableCell>
                     </TableRow>
                     <TableRow className="font-bold text-base bg-gray-50">
                         <TableCell>Total Paid</TableCell>
