@@ -61,11 +61,15 @@ export function LoginForm() {
     }
   }, [auth.user, router]);
 
-  const fillDemoCredentials = (role: 'farmer' | 'buyer' | 'admin') => {
+  const fillDemoCredentials = (role: 'farmer' | 'buyer' | 'admin' | 'tech' | 'ai' | 'operations' | 'krish') => {
     const credentials = {
       farmer: { email: 'farmer@krishisetu.com', password: 'Krishi@farmer' },
       buyer: { email: 'buyer@krishisetu.com', password: 'Krishi@buyer' },
-      admin: { email: 'admin@krishisetu.com', password: 'Krishi@admin' },
+      admin: { email: 'admi@krishisetu.com', password: 'admin123' },
+      tech: { email: 'tech@krishisetu.com', password: 'tech123' },
+      ai: { email: 'ai@krishisetu.com', password: 'ai123' },
+      operations: { email: 'operations@krishisetu.com', password: 'operations123' },
+      krish: { email: 'krish@krishsetu.com', password: 'krish123' },
     };
     form.setValue('email', credentials[role].email);
     form.setValue('password', credentials[role].password);
@@ -109,9 +113,13 @@ export function LoginForm() {
       </Form>
       <div className="mt-4 text-center text-sm">
         <p className="text-muted-foreground mb-2">Or use a demo account:</p>
-        <div className="flex justify-center gap-2">
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
           <Button variant="outline" size="sm" onClick={() => fillDemoCredentials('farmer')}>Farmer</Button>
           <Button variant="outline" size="sm" onClick={() => fillDemoCredentials('buyer')}>Buyer</Button>
+          <Button variant="outline" size="sm" onClick={() => fillDemoCredentials('krish')}>CEO</Button>
+          <Button variant="outline" size="sm" onClick={() => fillDemoCredentials('tech')}>Tech</Button>
+          <Button variant="outline" size="sm" onClick={() => fillDemoCredentials('ai')}>AI</Button>
+          <Button variant="outline" size="sm" onClick={() => fillDemoCredentials('operations')}>Ops</Button>
           <Button variant="outline" size="sm" onClick={() => fillDemoCredentials('admin')}>Admin</Button>
         </div>
       </div>
