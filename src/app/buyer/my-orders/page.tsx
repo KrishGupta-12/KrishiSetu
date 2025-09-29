@@ -54,10 +54,6 @@ const disputeSchema = z.object({
   reason: z.string().min(20, 'Please provide a detailed reason for the dispute (min. 20 characters).'),
 });
 
-interface TrustScore {
-    trustScore: number;
-}
-
 export default function MyOrdersPage() {
   const { orders } = useOrders();
   const { user } = useAuth() as { user: User };
@@ -65,7 +61,6 @@ export default function MyOrdersPage() {
   const [selectedOrderForReview, setSelectedOrderForReview] = useState<Order | null>(null);
   const [selectedOrderForDispute, setSelectedOrderForDispute] = useState<Order | null>(null);
   const [selectedOrderForInvoice, setSelectedOrderForInvoice] = useState<Order | null>(null);
-  const [invoiceFarmerDetails, setInvoiceFarmerDetails] = useState<FarmerDetails | undefined>(undefined);
   const [isInvoiceDialogOpen, setIsInvoiceDialogOpen] = useState(false);
 
 
@@ -73,8 +68,8 @@ export default function MyOrdersPage() {
   const disputeForm = useForm<z.infer<typeof disputeSchema>>({ resolver: zodResolver(disputeSchema) });
 
   const handleDownloadInvoice = async () => {
-      if (!selectedOrderForInvoice) return;
-    const invoiceElement = document.getElementById(`invoice-container-${selectedOrderForInvoice.id}`);
+    if (!selectedOrderForInvoice) return;
+    const invoiceElement = document.getElementById(`invoice-container`);
     if (!invoiceElement) {
         toast({variant: 'destructive', title: "Error", description: "Could not find invoice to download."});
         return;
@@ -95,44 +90,9 @@ export default function MyOrdersPage() {
     setIsInvoiceDialogOpen(false);
   };
   
-  const triggerDownload = async (order: Order) => {
+  const triggerDownload = (order: Order) => {
     setSelectedOrderForInvoice(order);
     setIsInvoiceDialogOpen(true);
-
-    try {
-      const q = firestoreQuery(collection(db, 'users'), where('digitalId', '==', order.farmerId));
-      const userSnapshot = await getDocs(q);
-
-      let farmerData: User | null = null;
-      if (!userSnapshot.empty) {
-        const farmerDoc = userSnapshot.docs[0];
-        farmerData = { id: farmerDoc.id, ...farmerDoc.data() } as User;
-      }
-      
-      const trustScoreRef = doc(db, 'trustScores', order.farmerId);
-      const trustScoreSnap = await getDoc(trustScoreRef);
-      
-      let details: FarmerDetails = { name: farmerData?.name || 'N/A', village: 'N/A', contact: 'N/A', trustScore: 0 };
-      
-      if (trustScoreSnap.exists()) {
-          details.trustScore = (trustScoreSnap.data() as TrustScore).trustScore;
-      }
-
-      if (farmerData) {
-        details = {
-          ...details,
-          name: farmerData.name,
-          village: farmerData.primaryAddress?.address || 'Location not set',
-          contact: farmerData.primaryAddress?.contactPhone || 'Contact not set',
-        };
-      }
-        
-      setInvoiceFarmerDetails(details);
-        
-    } catch(e) {
-        console.error("Failed to fetch farmer details for invoice", e);
-        setInvoiceFarmerDetails({ name: 'Unavailable', village: 'Unavailable', contact: 'Unavailable', trustScore: 0 });
-    }
   }
 
   const handleReviewSubmit = async (values: z.infer<typeof reviewSchema>) => {
@@ -221,7 +181,7 @@ export default function MyOrdersPage() {
                   <TableRow key={order.id}>
                     <TableCell className="font-medium">{order.id.substring(0, 8)}</TableCell>
                     <TableCell>{order.createdAt instanceof Timestamp ? order.createdAt.toDate().toLocaleDateString() : 'Processing...'}</TableCell>
-                    <TableCell>{order.farmerId}</TableCell>
+                    <TableCell>{order.farmerName}</TableCell>
                     <TableCell>₹{order.totalPayable.toFixed(2)}</TableCell>
                     <TableCell>
                       {getStatusBadge(order.status)}
@@ -270,10 +230,16 @@ export default function MyOrdersPage() {
 
        <Dialog open={isInvoiceDialogOpen} onOpenChange={setIsInvoiceDialogOpen}>
         <DialogContent className="max-w-4xl p-0">
+           <DialogHeader className="p-6 pb-0">
+             <DialogTitle>Invoice Preview</DialogTitle>
+             <DialogDescription>
+               Review your invoice below. Click "Download PDF" to save.
+             </DialogDescription>
+           </DialogHeader>
           {selectedOrderForInvoice && (
             <>
-              <div id={`invoice-container-${selectedOrderForInvoice.id}`} className="w-full">
-                <Invoice order={selectedOrderForInvoice} user={user} farmerDetails={invoiceFarmerDetails} />
+              <div id="invoice-container" className="w-full bg-white">
+                <Invoice order={selectedOrderForInvoice} user={user} farmerId={selectedOrderForInvoice.farmerId} />
               </div>
               <DialogFooter className="p-4 border-t">
                 <Button onClick={handleDownloadInvoice}>Download PDF</Button>

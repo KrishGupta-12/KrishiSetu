@@ -20,6 +20,7 @@ export interface Order {
   buyerId: string; // buyer's auth uid
   buyerName: string;
   farmerId: string; // farmer's digital id
+  farmerName: string; // farmer's name
   crops: OrderCrop[];
   subtotal: number;
   deliveryCharges: number;

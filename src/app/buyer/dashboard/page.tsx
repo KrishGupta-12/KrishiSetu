@@ -73,6 +73,7 @@ const cartItemSchema = z.object({
   produceId: z.string(),
   cropName: z.string(),
   farmerId: z.string(),
+  farmerName: z.string(),
   unitPrice: z.number(),
   maxQuantity: z.number(),
   requestedQuantity: z.number().min(1, "Quantity must be at least 1"),
@@ -200,6 +201,7 @@ export default function BuyerDashboard() {
           produceId: item.id,
           cropName: item.cropName,
           farmerId: item.farmerId,
+          farmerName: item.farmerName,
           unitPrice: item.unitPrice,
           maxQuantity: item.quantity,
           requestedQuantity: 1,
@@ -222,6 +224,7 @@ export default function BuyerDashboard() {
         if (!ordersByFarmer[item.farmerId]) {
             ordersByFarmer[item.farmerId] = {
                 farmerId: item.farmerId,
+                farmerName: item.farmerName,
                 crops: [],
             };
         }
@@ -247,6 +250,7 @@ export default function BuyerDashboard() {
                 buyerId: user.id,
                 buyerName: user.name,
                 farmerId: orderData.farmerId,
+                farmerName: orderData.farmerName,
                 crops: orderData.crops,
                 subtotal,
                 deliveryCharges,

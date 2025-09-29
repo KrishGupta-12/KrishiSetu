@@ -1,6 +1,9 @@
 
 'use client';
 
+import { useEffect, useState } from 'react';
+import { doc, getDoc, query, collection, where, getDocs } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
 import { Logo } from '@/components/logo';
 import {
   Table,
@@ -17,20 +20,61 @@ import type { Order } from '@/hooks/use-inquiries';
 
 export interface FarmerDetails {
     name: string;
-    village: string;
     contact: string;
+    trustScore: number;
+}
+
+interface TrustScore {
     trustScore: number;
 }
 
 interface InvoiceProps {
   order: Order;
   user: User;
-  farmerDetails?: FarmerDetails;
+  farmerId: string;
 }
 
-export function Invoice({ order, user, farmerDetails }: InvoiceProps) {
+export function Invoice({ order, user, farmerId }: InvoiceProps) {
+  const [farmerDetails, setFarmerDetails] = useState<FarmerDetails | null>(null);
+
+  useEffect(() => {
+    const fetchFarmerDetails = async () => {
+        if (!farmerId) return;
+        try {
+            // 1. Fetch user data for name and contact
+            const q = query(collection(db, 'users'), where('digitalId', '==', farmerId));
+            const userSnapshot = await getDocs(q);
+
+            let farmerData: Partial<User> = {};
+            if (!userSnapshot.empty) {
+                farmerData = userSnapshot.docs[0].data();
+            }
+
+            // 2. Fetch trust score
+            const trustScoreRef = doc(db, 'trustScores', farmerId);
+            const trustScoreSnap = await getDoc(trustScoreRef);
+            let score = 0;
+            if (trustScoreSnap.exists()) {
+                score = (trustScoreSnap.data() as TrustScore).trustScore;
+            }
+
+            setFarmerDetails({
+                name: farmerData.name || 'N/A',
+                contact: farmerData.primaryAddress?.contactPhone || 'N/A',
+                trustScore: score
+            });
+
+        } catch (error) {
+            console.error("Failed to fetch farmer details for invoice:", error);
+        }
+    };
+
+    fetchFarmerDetails();
+  }, [farmerId]);
+
+
   return (
-    <div className="p-8 bg-white text-black max-w-4xl mx-auto rounded-lg shadow-lg font-sans">
+    <div className="p-8 bg-white text-black font-sans">
       {/* Header */}
       <div className="flex justify-between items-start mb-8">
         <Logo className="h-10" />
@@ -62,11 +106,10 @@ export function Invoice({ order, user, farmerDetails }: InvoiceProps) {
                 <p><strong>{farmerDetails.name}</strong></p>
                 <p className="text-gray-600">Farmer ID: {order.farmerId}</p>
                 <p className="text-gray-600">Contact: {farmerDetails.contact}</p>
-                <p className="text-gray-600">Village: {farmerDetails.village}</p>
                 <p className="text-gray-600">Trust Score: <strong>{farmerDetails.trustScore}/100</strong></p>
             </>
           ) : (
-             <p>Farmer ID: {order.farmerId}</p>
+             <p className="text-gray-500">Loading farmer details...</p>
           )}
         </div>
       </div>
