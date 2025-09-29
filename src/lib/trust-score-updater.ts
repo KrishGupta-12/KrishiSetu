@@ -43,17 +43,18 @@ export async function updateTrustScore(farmerId: string) {
             }
 
             // 1. Profile Verification Score (assumed to be set at verification time)
-            const profileVerifiedScore = trustScoreSnap.data().profileVerified ? 20 : 0;
+            const profileVerifiedScore = 20; // Always 20 for a verified farmer
 
             // 2. Buyer Ratings Score
             const reviews = reviewsSnap.docs.map(d => d.data() as Review);
             let buyerRatingsAvg = 0;
+            let buyerRatingsScore = 20; // Default to 20 if no ratings
             if (reviews.length > 0) {
                 const totalRating = reviews.reduce((acc, curr) => acc + curr.rating, 0);
                 buyerRatingsAvg = totalRating / reviews.length;
+                buyerRatingsScore = (buyerRatingsAvg / 5) * 20;
             }
 
-            const buyerRatingsScore = (buyerRatingsAvg / 5) * 20;
 
             // 3. Transaction Reliability Score
             const orders = ordersSnap.docs.map(d => d.data() as Order);
@@ -68,7 +69,7 @@ export async function updateTrustScore(farmerId: string) {
                 transactionReliability = 0; // If they have disputes but no completed orders
             }
 
-            // Dummy scores for now, as logic is not fully implemented for these
+            // Get existing manual scores
             const cropHistoryScore = trustScoreSnap.data().cropHistoryScore || 0; // Max 10
             const timelinessScore = trustScoreSnap.data().timelinessScore || 20; // Max 20
 

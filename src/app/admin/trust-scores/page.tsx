@@ -81,7 +81,7 @@ export default function TrustScoresPage() {
             const trustScoreDoc = await transaction.get(trustScoreRef);
             
             let currentData: Partial<TrustScore> = {
-                profileVerified: false,
+                profileVerified: true, // Default to true as they are farmers
                 buyerRatingsAvg: 0,
                 transactionReliability: 30,
                 cropHistoryScore: 0,
@@ -94,8 +94,12 @@ export default function TrustScoresPage() {
 
             const updatedData = { ...currentData, ...newScores } as TrustScore;
             
-            const profileScore = updatedData.profileVerified ? 20 : 0;
-            const ratingScore = (updatedData.buyerRatingsAvg / 5) * 20;
+            const profileScore = 20; // Always 20 for a verified farmer
+            
+            // If no ratings, default to a perfect score of 20.
+            const ratingScore = (updatedData.buyerRatingsAvg && updatedData.buyerRatingsAvg > 0)
+                ? (updatedData.buyerRatingsAvg / 5) * 20
+                : 20;
 
             const totalScore = 
                 profileScore +
@@ -106,7 +110,7 @@ export default function TrustScoresPage() {
             
             const finalScore = Math.min(100, Math.round(totalScore));
 
-            const finalUpdateData = { ...updatedData, trustScore: finalScore };
+            const finalUpdateData = { ...updatedData, trustScore: finalScore, profileVerified: true };
 
             if (trustScoreDoc.exists()) {
                  transaction.update(trustScoreRef, finalUpdateData);
@@ -135,6 +139,13 @@ export default function TrustScoresPage() {
       });
     }
   };
+  
+  const getRatingScoreDisplay = (scoreData?: TrustScore) => {
+      if (!scoreData || !scoreData.buyerRatingsAvg) {
+          return '20'; // Default score if no ratings
+      }
+      return ((scoreData.buyerRatingsAvg / 5) * 20).toFixed(1);
+  };
 
   return (
     <Card>
@@ -161,7 +172,7 @@ export default function TrustScoresPage() {
               <TableRow key={farmer.id}>
                 <TableCell className="font-medium">{farmer.name}<br/><span className="text-xs text-muted-foreground">{farmer.digitalId}</span></TableCell>
                 <TableCell className="font-semibold text-muted-foreground">{farmer.trustScoreData?.profileVerified ? '20' : '0'}</TableCell>
-                <TableCell className="font-semibold text-muted-foreground">{farmer.trustScoreData?.buyerRatingsAvg ? ((farmer.trustScoreData.buyerRatingsAvg / 5) * 20).toFixed(1) : '0'}</TableCell>
+                <TableCell className="font-semibold text-muted-foreground">{getRatingScoreDisplay(farmer.trustScoreData)}</TableCell>
                 <TableCell>
                   <Input
                     type="number"
