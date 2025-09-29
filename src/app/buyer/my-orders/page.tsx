@@ -58,20 +58,20 @@ export default function MyOrdersPage() {
   const { toast } = useToast();
   const [selectedOrderForReview, setSelectedOrderForReview] = useState<Order | null>(null);
   const [selectedOrderForDispute, setSelectedOrderForDispute] = useState<Order | null>(null);
+  const [selectedOrderForInvoice, setSelectedOrderForInvoice] = useState<Order | null>(null);
+
 
   const reviewForm = useForm<z.infer<typeof reviewSchema>>({ resolver: zodResolver(reviewSchema), defaultValues: { rating: 0 } });
   const disputeForm = useForm<z.infer<typeof disputeSchema>>({ resolver: zodResolver(disputeSchema) });
 
   const handleDownloadInvoice = async (order: Order) => {
-    const invoiceElement = document.createElement('div');
-    invoiceElement.style.position = 'absolute';
-    invoiceElement.style.left = '-9999px';
-    document.body.appendChild(invoiceElement);
+    const invoiceElement = document.getElementById(`invoice-container-${order.id}`);
+    if (!invoiceElement) {
+        toast({variant: 'destructive', title: "Error", description: "Could not find invoice to download."});
+        return;
+    }
 
-    const ReactDOM = await import('react-dom');
-    ReactDOM.render(<Invoice order={order} user={user} />, invoiceElement);
-
-    const canvas = await html2canvas(invoiceElement.children[0] as HTMLElement, {
+    const canvas = await html2canvas(invoiceElement, {
       scale: 2,
       useCORS: true,
     });
@@ -82,9 +82,14 @@ export default function MyOrdersPage() {
     const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
     pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
     pdf.save(`invoice-${order.id.substring(0, 8)}.pdf`);
-
-    document.body.removeChild(invoiceElement);
+    
+    setSelectedOrderForInvoice(null);
   };
+  
+  const triggerDownload = (order: Order) => {
+    setSelectedOrderForInvoice(order);
+    setTimeout(() => handleDownloadInvoice(order), 100);
+  }
 
   const handleReviewSubmit = async (values: z.infer<typeof reviewSchema>) => {
     if (!user || !selectedOrderForReview) return;
@@ -185,7 +190,7 @@ export default function MyOrdersPage() {
                       )}
                       {order.status === 'delivered' && (
                         <>
-                          <Button variant="outline" size="sm" onClick={() => handleDownloadInvoice(order)}>
+                          <Button variant="outline" size="sm" onClick={() => triggerDownload(order)}>
                             <Download className="mr-2 h-4 w-4" />
                             Invoice
                           </Button>
@@ -215,6 +220,16 @@ export default function MyOrdersPage() {
           </CardContent>
         </Card>
       </div>
+
+       {/* Hidden Dialog for PDF Generation */}
+      {selectedOrderForInvoice && (
+        <div className="opacity-0 fixed -z-50 left-[-9999px]">
+            <div id={`invoice-container-${selectedOrderForInvoice.id}`}>
+                <Invoice order={selectedOrderForInvoice} user={user} />
+            </div>
+        </div>
+      )}
+
 
       <Dialog open={!!selectedOrderForReview} onOpenChange={() => setSelectedOrderForReview(null)}>
         <DialogContent>
