@@ -45,45 +45,31 @@ export const ProduceProvider = ({ children }: { children: ReactNode }) => {
     }
 
     const q = query(collection(db, 'produce'));
-    const unsubscribe = onSnapshot(q, async (produceSnapshot) => {
+
+    const unsubscribe = onSnapshot(q, (produceSnapshot) => {
         const listingsData = produceSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Produce));
 
-        if (listingsData.length === 0) {
-            setProduceListings([]);
-            return;
-        }
+        const trustScoresUnsubscribe = onSnapshot(collection(db, 'trustScores'), (trustScoresSnapshot) => {
+            const trustScoresMap = new Map<string, number>();
+            trustScoresSnapshot.forEach(doc => {
+                // The doc ID in trustScores is the farmer's digitalId
+                trustScoresMap.set(doc.id, doc.data().trustScore);
+            });
 
-        const farmerIds = [...new Set(listingsData.map(listing => listing.farmerId))];
-        
-        const trustScoresMap = new Map<string, number>();
-        const farmerIdChunks: string[][] = [];
-        for (let i = 0; i < farmerIds.length; i += 30) {
-            farmerIdChunks.push(farmerIds.slice(i, i + 30));
-        }
+            const updatedListings = listingsData.map(listing => ({
+                ...listing,
+                farmerTrustScore: trustScoresMap.get(listing.farmerId)
+            }));
+            setProduceListings(updatedListings);
+        });
 
-        try {
-            for (const chunk of farmerIdChunks) {
-                if(chunk.length === 0) continue;
-                const trustScoresQuery = query(collection(db, 'trustScores'), where('farmerId', 'in', chunk));
-                const trustScoresSnapshot = await getDocs(trustScoresQuery);
-                trustScoresSnapshot.forEach(doc => {
-                    trustScoresMap.set(doc.id, doc.data().trustScore);
-                });
-            }
-        } catch (error) {
-            console.error("Error fetching trust scores:", error);
-        }
-
-        const listingsWithScores = listingsData.map(listing => ({
-            ...listing,
-            farmerTrustScore: trustScoresMap.get(listing.farmerId)
-        }));
-
-        setProduceListings(listingsWithScores);
+        return () => {
+            trustScoresUnsubscribe();
+        };
     });
 
     return () => unsubscribe();
-}, [user]);
+  }, [user]);
 
   const addProduce = async (produce: Omit<Produce, 'id' | 'listedAt' | 'farmerId' | 'farmerName' | 'farmerTrustScore' | 'farmerAuthUid'>, user: User) => {
     if (!user) throw new Error("User must be logged in to add produce.");
