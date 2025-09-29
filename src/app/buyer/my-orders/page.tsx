@@ -41,7 +41,7 @@ import { useAuth, User } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
 import { Textarea } from '@/components/ui/textarea';
 import { db } from '@/lib/firebase';
-import { addDoc, collection, doc, getDocs, query as firestoreQuery, where, serverTimestamp, Timestamp } from 'firebase/firestore';
+import { addDoc, collection, doc, getDocs, query as firestoreQuery, where, serverTimestamp, Timestamp, getDoc } from 'firebase/firestore';
 import { updateTrustScore } from '@/lib/trust-score-updater';
 
 
@@ -72,8 +72,9 @@ export default function MyOrdersPage() {
   const reviewForm = useForm<z.infer<typeof reviewSchema>>({ resolver: zodResolver(reviewSchema), defaultValues: { rating: 0 } });
   const disputeForm = useForm<z.infer<typeof disputeSchema>>({ resolver: zodResolver(disputeSchema) });
 
-  const handleDownloadInvoice = async (order: Order) => {
-    const invoiceElement = document.getElementById(`invoice-container-${order.id}`);
+  const handleDownloadInvoice = async () => {
+      if (!selectedOrderForInvoice) return;
+    const invoiceElement = document.getElementById(`invoice-container-${selectedOrderForInvoice.id}`);
     if (!invoiceElement) {
         toast({variant: 'destructive', title: "Error", description: "Could not find invoice to download."});
         return;
@@ -89,7 +90,7 @@ export default function MyOrdersPage() {
     const pdfWidth = pdf.internal.pageSize.getWidth();
     const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
     pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
-    pdf.save(`invoice-${order.id.substring(0, 8)}.pdf`);
+    pdf.save(`invoice-${selectedOrderForInvoice.id.substring(0, 8)}.pdf`);
     
     setIsInvoiceDialogOpen(false);
   };
@@ -99,28 +100,30 @@ export default function MyOrdersPage() {
     setIsInvoiceDialogOpen(true);
 
     try {
-      const userQuery = firestoreQuery(collection(db, 'users'), where('digitalId', '==', order.farmerId));
-      const userSnapshot = await getDocs(userQuery);
+      const q = firestoreQuery(collection(db, 'users'), where('digitalId', '==', order.farmerId));
+      const userSnapshot = await getDocs(q);
 
       let farmerData: User | null = null;
       if (!userSnapshot.empty) {
-        farmerData = { id: userSnapshot.docs[0].id, ...userSnapshot.docs[0].data() } as User;
+        const farmerDoc = userSnapshot.docs[0];
+        farmerData = { id: farmerDoc.id, ...farmerDoc.data() } as User;
       }
       
-      const trustScoreQuery = await getDocs(firestoreQuery(collection(db, 'trustScores'), where('farmerId', '==', order.farmerId)));
+      const trustScoreRef = doc(db, 'trustScores', order.farmerId);
+      const trustScoreSnap = await getDoc(trustScoreRef);
       
       let details: FarmerDetails = { name: farmerData?.name || 'N/A', village: 'N/A', contact: 'N/A', trustScore: 0 };
       
-      if (!trustScoreQuery.empty) {
-          details.trustScore = (trustScoreQuery.docs[0].data() as TrustScore).trustScore;
+      if (trustScoreSnap.exists()) {
+          details.trustScore = (trustScoreSnap.data() as TrustScore).trustScore;
       }
 
       if (farmerData) {
         details = {
+          ...details,
           name: farmerData.name,
           village: farmerData.primaryAddress?.address || 'Location not set',
           contact: farmerData.primaryAddress?.contactPhone || 'Contact not set',
-          trustScore: details.trustScore
         };
       }
         
@@ -273,7 +276,7 @@ export default function MyOrdersPage() {
                 <Invoice order={selectedOrderForInvoice} user={user} farmerDetails={invoiceFarmerDetails} />
               </div>
               <DialogFooter className="p-4 border-t">
-                <Button onClick={() => handleDownloadInvoice(selectedOrderForInvoice)}>Download PDF</Button>
+                <Button onClick={handleDownloadInvoice}>Download PDF</Button>
               </DialogFooter>
             </>
           )}

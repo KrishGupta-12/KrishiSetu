@@ -8,7 +8,7 @@ import { useState, useMemo, useEffect } from 'react';
 import { useAuth, User } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
 import { db } from '@/lib/firebase';
-import { doc, onSnapshot } from 'firebase/firestore';
+import { doc, onSnapshot, Timestamp } from 'firebase/firestore';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -41,7 +41,7 @@ interface TrustScore {
     financialBehavior: number;
     timelinessScore: number;
     trustScore: number;
-    lastUpdated: any;
+    lastUpdated: Timestamp;
 }
 
 
@@ -51,12 +51,14 @@ export default function ProfilePage() {
   const [trustScore, setTrustScore] = useState<TrustScore | null>(null);
   
   useEffect(() => {
-    if (!user || user.role !== 'farmer') return;
+    if (!user || user.role !== 'farmer' || !user.digitalId) return;
 
     const trustScoreRef = doc(db, 'trustScores', user.digitalId);
     const unsubscribe = onSnapshot(trustScoreRef, (doc) => {
         if (doc.exists()) {
             setTrustScore(doc.data() as TrustScore);
+        } else {
+            console.log(`No trust score document found for farmer: ${user.digitalId}`);
         }
     });
     
