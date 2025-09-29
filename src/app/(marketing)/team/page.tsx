@@ -11,7 +11,8 @@ const teamMembers = [
     department: "Leadership",
     bio: "Arjun leads the vision of KrishiSetu, combining his passion for technology with his agricultural roots to build smarter farming solutions for a sustainable future.",
     avatarId: "avatar-admin",
-    linkedin: "#",
+    initials: "AV",
+    linkedin: "https://www.linkedin.com/in/example",
     email: "mailto:contact@krishisetu.com"
   },
 ];
@@ -38,7 +39,7 @@ export default function TeamPage() {
                     <CardHeader className="items-center text-center">
                       <Avatar className="h-28 w-28 mb-4">
                         {memberImage && <AvatarImage src={memberImage.imageUrl} alt={member.name} />}
-                        <AvatarFallback>{member.name.split(' ').map(n => n[0]).join('')}</AvatarFallback>
+                        <AvatarFallback>{member.initials}</AvatarFallback>
                       </Avatar>
                       <CardTitle className="text-2xl">{member.name}</CardTitle>
                       <p className="text-base text-primary font-semibold">{member.role}</p>
@@ -62,7 +63,7 @@ export default function TeamPage() {
 
          {/* Placeholder for future team sections */}
          <div className="text-center text-muted-foreground italic">
-            <p>More team members coming soon...</p>
+            <p>More team members from Tech, Operations, and Advisory are coming soon...</p>
          </div>
 
       </div>
