@@ -2,6 +2,10 @@
 
 import Image from 'next/image';
 import { useState, useMemo } from 'react';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useForm } from 'react-hook-form';
+import * as z from 'zod';
+
 import {
   Card,
   CardContent,
@@ -29,6 +33,15 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { useProduce, Produce } from '@/hooks/use-produce';
+import { useAuth } from '@/hooks/use-auth';
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@/components/ui/form';
 import {
   MessageCircle,
   ArrowUp,
@@ -39,10 +52,17 @@ import {
   X,
   Phone,
   ShieldCheck,
-  Star
+  Star,
+  MinusCircle,
+  PlusCircle,
+  Truck,
+  Warehouse,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
+import { useInquiries } from '@/hooks/use-inquiries';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { Separator } from '@/components/ui/separator';
 
 // Mock data, in a real app this would come from an API
 const marketPrices = {
@@ -72,20 +92,67 @@ const farmerData: any = {
     }
 }
 
+const inquiryItemSchema = z.object({
+  produceId: z.string(),
+  cropName: z.string(),
+  quantity: z.string(),
+  price: z.string(),
+  farmerName: z.string(),
+  requestedQuantity: z.number().min(1, "Quantity must be at least 1"),
+});
+
+const inquirySchema = z.object({
+  name: z.string().min(2, "Name is required"),
+  phone: z.string().min(10, "A valid phone number is required"),
+  deliveryMethod: z.enum(['pickup', 'delivery']),
+  deliveryAddress: z.string().optional(),
+  items: z.array(inquiryItemSchema).min(1, "You must request at least one item."),
+}).refine(data => {
+    if (data.deliveryMethod === 'delivery') {
+        return !!data.deliveryAddress && data.deliveryAddress.length > 10;
+    }
+    return true;
+}, {
+    message: "Delivery address is required for home delivery.",
+    path: ["deliveryAddress"],
+});
+
 
 export default function BuyerDashboard() {
+  const { user } = useAuth();
   const { produceListings } = useProduce();
+  const { addInquiry } = useInquiries();
   const [searchTerm, setSearchTerm] = useState('');
   const [filters, setFilters] = useState({ cropType: 'all', priceRange: 'all' });
   const [sort, setSort] = useState('newest');
   const [cart, setCart] = useState<Produce[]>([]);
   const { toast } = useToast();
+  const [isCartOpen, setIsCartOpen] = useState(false);
+
+  const form = useForm<z.infer<typeof inquirySchema>>({
+    resolver: zodResolver(inquirySchema),
+    defaultValues: {
+      name: user?.name || '',
+      phone: '',
+      deliveryMethod: 'pickup',
+      deliveryAddress: '',
+      items: [],
+    },
+  });
 
   const handleContact = (farmerName: string) => {
     window.location.href = `mailto:demo-farmer@example.com?subject=Inquiry about your produce from KrishiSetu&body=Hello ${farmerName}, I'm interested in your listing.`;
   };
 
   const addToCart = (produce: Produce) => {
+    if (cart.find(item => item.id === produce.id)) {
+        toast({
+            variant: 'destructive',
+            title: 'Already in Cart',
+            description: `${produce.cropName} is already in your inquiry cart.`,
+        });
+        return;
+    }
     setCart(prev => [...prev, produce]);
     toast({
       title: 'Added to Cart',
@@ -95,13 +162,55 @@ export default function BuyerDashboard() {
 
   const removeFromCart = (produceId: string) => {
     setCart(prev => prev.filter(item => item.id !== produceId));
+    const currentItems = form.getValues('items');
+    form.setValue('items', currentItems.filter(item => item.produceId !== produceId));
+  }
+  
+  const updateCartItemsInForm = (cart: Produce[]) => {
+      const formItems = cart.map(item => ({
+          produceId: item.id,
+          cropName: item.cropName,
+          quantity: item.quantity,
+          price: item.price,
+          farmerName: item.farmerName,
+          requestedQuantity: 1, // Default to 1
+      }));
+      form.setValue('items', formItems);
   }
 
-  const sendBulkInquiry = () => {
-    const inquiryBody = cart.map(item => `- ${item.cropName} (${item.quantity}) from ${item.farmerName}`).join('\n');
-    window.location.href = `mailto:?subject=Bulk Inquiry from KrishiSetu&body=Hello, I'm interested in the following items:\n\n${inquiryBody}\n\nPlease provide your best price.`;
-    setCart([]);
+  const handleOpenCart = (open: boolean) => {
+      if (open && cart.length > 0) {
+          updateCartItemsInForm(cart);
+      }
+      setIsCartOpen(open);
   }
+
+  function onInquirySubmit(values: z.infer<typeof inquirySchema>) {
+    if (!user) return;
+
+    addInquiry({
+      ...values,
+      buyerId: user.id,
+      buyerName: values.name,
+      status: 'Pending',
+    });
+    
+    toast({
+      title: 'Inquiry Sent!',
+      description: "Your request has been sent to the farmers. They will respond shortly.",
+    });
+
+    setCart([]);
+    form.reset({
+        name: user?.name || '',
+        phone: '',
+        deliveryMethod: 'pickup',
+        deliveryAddress: '',
+        items: [],
+    });
+    setIsCartOpen(false);
+  }
+
 
   const filteredAndSortedProduce = useMemo(() => {
     let result = produceListings
@@ -128,38 +237,122 @@ export default function BuyerDashboard() {
   };
   
   const uniqueCropTypes = [...new Set(produceListings.map(p => p.cropName))];
+  const watchDeliveryMethod = form.watch('deliveryMethod');
+  const watchedItems = form.watch('items');
 
   return (
     <div>
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-3xl font-bold tracking-tight">Marketplace</h1>
-        <Dialog>
+        <Dialog open={isCartOpen} onOpenChange={handleOpenCart}>
           <DialogTrigger asChild>
             <Button variant="outline" disabled={cart.length === 0}>
               <ShoppingCart className="mr-2" /> Smart Cart ({cart.length})
             </Button>
           </DialogTrigger>
-          <DialogContent>
+          <DialogContent className="max-w-2xl">
             <DialogHeader>
               <DialogTitle>Smart Inquiry Cart</DialogTitle>
-              <DialogDescription>Review your items and send a bulk inquiry to the farmers.</DialogDescription>
+              <DialogDescription>Review your items, specify quantities, and send a bulk inquiry.</DialogDescription>
             </DialogHeader>
-            <div className="max-h-64 overflow-y-auto space-y-4 pr-2">
-              {cart.length > 0 ? cart.map(item => (
-                <div key={item.id} className="flex items-center justify-between">
-                  <div>
-                    <p className="font-semibold">{item.cropName}</p>
-                    <p className="text-sm text-muted-foreground">{item.quantity} from {item.farmerName}</p>
-                  </div>
-                  <Button variant="ghost" size="icon" onClick={() => removeFromCart(item.id)}><X className="h-4 w-4" /></Button>
+            <Form {...form}>
+            <form onSubmit={form.handleSubmit(onInquirySubmit)}>
+                <div className="max-h-[50vh] overflow-y-auto space-y-4 pr-4">
+                  {cart.length > 0 ? form.getValues('items').map((item, index) => {
+                    const originalProduce = cart.find(p => p.id === item.produceId);
+                    // Extract numeric part of quantity string, e.g. "50 kg" -> 50
+                    const maxQty = parseInt(originalProduce?.quantity.match(/\d+/)?.[0] || '1');
+                    
+                    return (
+                        <div key={item.produceId} className="flex items-center justify-between gap-4 p-2 rounded-lg bg-secondary/30">
+                            <div className="flex-grow">
+                                <p className="font-semibold">{item.cropName}</p>
+                                <p className="text-sm text-muted-foreground">
+                                    Available: {item.quantity} from {item.farmerName}
+                                </p>
+                                <div className="flex items-center gap-2 mt-2">
+                                     <Button type="button" variant="outline" size="icon" className="h-7 w-7"
+                                        onClick={() => form.setValue(`items.${index}.requestedQuantity`, Math.max(1, item.requestedQuantity - 1))}>
+                                        <MinusCircle className="h-4 w-4" />
+                                    </Button>
+                                    <FormField
+                                    control={form.control}
+                                    name={`items.${index}.requestedQuantity`}
+                                    render={({ field }) => (
+                                        <FormItem>
+                                            <FormControl>
+                                                <Input {...field}
+                                                    type="number"
+                                                    className="w-20 h-8 text-center"
+                                                    onChange={e => field.onChange(Math.min(maxQty, parseInt(e.target.value) || 0))}
+                                                />
+                                            </FormControl>
+                                        </FormItem>
+                                    )}
+                                    />
+                                    <Button type="button" variant="outline" size="icon" className="h-7 w-7"
+                                        onClick={() => form.setValue(`items.${index}.requestedQuantity`, Math.min(maxQty, item.requestedQuantity + 1))}>
+                                        <PlusCircle className="h-4 w-4" />
+                                    </Button>
+                                </div>
+                            </div>
+                            <Button variant="ghost" size="icon" onClick={() => removeFromCart(item.produceId)}><X className="h-4 w-4" /></Button>
+                        </div>
+                    );
+                  }) : <p className="text-muted-foreground text-center py-8">Your cart is empty. Add items from the marketplace.</p>}
+                
+                 {cart.length > 0 && (
+                    <div className="space-y-6 pt-4 border-t">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <FormField control={form.control} name="name" render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Your Name</FormLabel>
+                                    <FormControl><Input placeholder="Enter your full name" {...field} /></FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                            )}/>
+                            <FormField control={form.control} name="phone" render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Phone Number</FormLabel>
+                                    <FormControl><Input placeholder="Enter your contact number" {...field} /></FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                            )}/>
+                        </div>
+                        <FormField control={form.control} name="deliveryMethod" render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Delivery Option</FormLabel>
+                                <RadioGroup onValueChange={field.onChange} defaultValue={field.value} className="flex gap-4 items-center">
+                                    <FormItem className="flex items-center space-x-3 space-y-0">
+                                        <FormControl><RadioGroupItem value="pickup" /></FormControl>
+                                        <FormLabel className="font-normal flex items-center gap-2"><Warehouse/> Self Pickup from Farm</FormLabel>
+                                    </FormItem>
+                                    <FormItem className="flex items-center space-x-3 space-y-0">
+                                        <FormControl><RadioGroupItem value="delivery" /></FormControl>
+                                        <FormLabel className="font-normal flex items-center gap-2"><Truck/> Home Delivery</FormLabel>
+                                    </FormItem>
+                                </RadioGroup>
+                            </FormItem>
+                        )}/>
+                        {watchDeliveryMethod === 'delivery' && (
+                             <FormField control={form<  `.control} name="deliveryAddress" render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Delivery Address</FormLabel>
+                                    <FormControl><Input placeholder="Enter your full delivery address" {...field} /></FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                            )}/>
+                        )}
+                    </div>
+                )}
                 </div>
-              )) : <p className="text-muted-foreground text-center">Your cart is empty.</p>}
-            </div>
-            <DialogFooter>
-              <Button onClick={sendBulkInquiry} disabled={cart.length === 0} className="w-full">
-                Send Bulk Inquiry
-              </Button>
-            </DialogFooter>
+                <DialogFooter className="pt-4 mt-4 border-t">
+                    <Button type="submit" disabled={cart.length === 0} className="w-full">
+                        Send Bulk Inquiry ({watchedItems.length} {watchedItems.length === 1 ? 'item' : 'items'})
+                    </Button>
+                </DialogFooter>
+            </form>
+            </Form>
           </DialogContent>
         </Dialog>
       </div>
@@ -285,3 +478,5 @@ export default function BuyerDashboard() {
     </div>
   );
 }
+
+    
