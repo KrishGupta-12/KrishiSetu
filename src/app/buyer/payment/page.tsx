@@ -11,7 +11,9 @@ import { Separator } from '@/components/ui/separator';
 import { Loader2, CheckCircle, ShieldCheck } from 'lucide-react';
 import { Table, TableBody, TableCell, TableRow } from '@/components/ui/table';
 import { db } from '@/lib/firebase';
-import { doc, updateDoc } from 'firebase/firestore';
+import { doc, updateDoc, runTransaction } from 'firebase/firestore';
+import { updateTrustScore } from '@/lib/trust-score-updater';
+
 
 export default function PaymentPage() {
   const router = useRouter();
@@ -41,32 +43,31 @@ export default function PaymentPage() {
     // Simulate payment processing
     await new Promise(resolve => setTimeout(resolve, 3000));
     
-    if (orderId) {
+    if (orderId && order) {
       const orderRef = doc(db, 'orders', orderId);
       const transactionId = `TXN${Date.now()}`;
       
-      // Update order status and add transaction ID
-      await updateDoc(orderRef, { status: 'delivered', transactionId });
+      try {
+        await updateDoc(orderRef, { status: 'delivered', transactionId });
 
-      // Create a payment document
-      // This would typically be a server-side function for security
-      // but is done client-side for demo purposes.
-      // await addDoc(collection(db, 'payments'), {
-      //   orderId: order.id,
-      //   buyerId: order.buyerId,
-      //   farmerId: order.farmerId,
-      //   ...
-      // });
-      
-      setIsLoading(false);
-      setPaymentSuccess(true);
-      toast({
-        title: 'Payment Successful!',
-        description: 'Your order has been confirmed and marked for delivery.',
-      });
-      setTimeout(() => {
-          router.push('/buyer/my-orders');
-      }, 3000);
+        // Trigger trust score update for the farmer
+        await updateTrustScore(order.farmerId);
+
+        setIsLoading(false);
+        setPaymentSuccess(true);
+        toast({
+          title: 'Payment Successful!',
+          description: 'Your order has been confirmed and marked for delivery.',
+        });
+        setTimeout(() => {
+            router.push('/buyer/my-orders');
+        }, 3000);
+
+      } catch (error) {
+        console.error("Payment and update failed: ", error);
+        toast({ variant: 'destructive', title: 'Update Failed', description: 'Payment was successful but updating order status failed.' });
+        setIsLoading(false);
+      }
     }
   };
 

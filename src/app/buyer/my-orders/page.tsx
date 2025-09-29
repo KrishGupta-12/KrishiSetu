@@ -41,7 +41,9 @@ import { useAuth, User } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
 import { Textarea } from '@/components/ui/textarea';
 import { db } from '@/lib/firebase';
-import { addDoc, collection, doc, getDoc, serverTimestamp, Timestamp } from 'firebase/firestore';
+import { addDoc, collection, doc, getDocs, query as firestoreQuery, where, serverTimestamp, Timestamp } from 'firebase/firestore';
+import { updateTrustScore } from '@/lib/trust-score-updater';
+
 
 const reviewSchema = z.object({
   rating: z.number().min(1).max(5),
@@ -64,6 +66,7 @@ export default function MyOrdersPage() {
   const [selectedOrderForDispute, setSelectedOrderForDispute] = useState<Order | null>(null);
   const [selectedOrderForInvoice, setSelectedOrderForInvoice] = useState<Order | null>(null);
   const [invoiceFarmerDetails, setInvoiceFarmerDetails] = useState<FarmerDetails | undefined>(undefined);
+  const [isInvoiceDialogOpen, setIsInvoiceDialogOpen] = useState(false);
 
 
   const reviewForm = useForm<z.infer<typeof reviewSchema>>({ resolver: zodResolver(reviewSchema), defaultValues: { rating: 0 } });
@@ -88,33 +91,45 @@ export default function MyOrdersPage() {
     pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
     pdf.save(`invoice-${order.id.substring(0, 8)}.pdf`);
     
-    setSelectedOrderForInvoice(null);
+    setIsInvoiceDialogOpen(false);
   };
   
   const triggerDownload = async (order: Order) => {
     setSelectedOrderForInvoice(order);
+    setIsInvoiceDialogOpen(true);
 
-    // Fetch farmer details for the invoice
     try {
-        // NOTE: The query for `users` collection in Firestore requires the Auth UID, not the digitalId.
-        // We do not have the farmer's UID on the order object.
-        // For this demo, we'll mock the details. A real app would need to include the farmer's UID on the order object.
-        const trustScoreQuery = await getDoc(doc(db, 'trustScores', order.farmerId));
+      const userQuery = firestoreQuery(collection(db, 'users'), where('digitalId', '==', order.farmerId));
+      const userSnapshot = await getDocs(userQuery);
 
-        let details: FarmerDetails = { name: 'Ram Singh', village: 'Rampur, Punjab', contact: '+91-9988776655', trustScore: 0 };
+      let farmerData: User | null = null;
+      if (!userSnapshot.empty) {
+        farmerData = { id: userSnapshot.docs[0].id, ...userSnapshot.docs[0].data() } as User;
+      }
+      
+      const trustScoreQuery = await getDocs(firestoreQuery(collection(db, 'trustScores'), where('farmerId', '==', order.farmerId)));
+      
+      let details: FarmerDetails = { name: farmerData?.name || 'N/A', village: 'N/A', contact: 'N/A', trustScore: 0 };
+      
+      if (!trustScoreQuery.empty) {
+          details.trustScore = (trustScoreQuery.docs[0].data() as TrustScore).trustScore;
+      }
+
+      if (farmerData) {
+        details = {
+          name: farmerData.name,
+          village: farmerData.primaryAddress?.address || 'Location not set',
+          contact: farmerData.primaryAddress?.contactPhone || 'Contact not set',
+          trustScore: details.trustScore
+        };
+      }
         
-        if (trustScoreQuery.exists()) {
-            details.trustScore = (trustScoreQuery.data() as TrustScore).trustScore;
-        }
-        setInvoiceFarmerDetails(details);
+      setInvoiceFarmerDetails(details);
         
     } catch(e) {
         console.error("Failed to fetch farmer details for invoice", e);
-        // Fallback to mock data even if query fails
-        setInvoiceFarmerDetails({ name: 'Ram Singh', village: 'Rampur, Punjab', contact: '+91-9988776655', trustScore: 82 });
+        setInvoiceFarmerDetails({ name: 'Unavailable', village: 'Unavailable', contact: 'Unavailable', trustScore: 0 });
     }
-    
-    setTimeout(() => handleDownloadInvoice(order), 500);
   }
 
   const handleReviewSubmit = async (values: z.infer<typeof reviewSchema>) => {
@@ -129,8 +144,11 @@ export default function MyOrdersPage() {
       comment: values.comment,
       createdAt: serverTimestamp(),
     });
+    
+    // Trigger trust score update
+    await updateTrustScore(selectedOrderForReview.farmerId);
 
-    toast({ title: 'Review Submitted!', description: 'Thank you for your feedback.' });
+    toast({ title: 'Review Submitted!', description: 'Thank you for your feedback. The farmer\'s score has been updated.' });
     setSelectedOrderForReview(null);
     reviewForm.reset();
   };
@@ -247,14 +265,20 @@ export default function MyOrdersPage() {
         </Card>
       </div>
 
-       {/* Hidden Container for PDF Generation */}
-      {selectedOrderForInvoice && (
-        <div className="opacity-0 fixed -z-50 left-[-9999px] top-0">
-            <div id={`invoice-container-${selectedOrderForInvoice.id}`} className="w-[800px]">
+       <Dialog open={isInvoiceDialogOpen} onOpenChange={setIsInvoiceDialogOpen}>
+        <DialogContent className="max-w-4xl p-0">
+          {selectedOrderForInvoice && (
+            <>
+              <div id={`invoice-container-${selectedOrderForInvoice.id}`} className="w-full">
                 <Invoice order={selectedOrderForInvoice} user={user} farmerDetails={invoiceFarmerDetails} />
-            </div>
-        </div>
-      )}
+              </div>
+              <DialogFooter className="p-4 border-t">
+                <Button onClick={() => handleDownloadInvoice(selectedOrderForInvoice)}>Download PDF</Button>
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
 
 
       <Dialog open={!!selectedOrderForReview} onOpenChange={() => setSelectedOrderForReview(null)}>
