@@ -1,4 +1,6 @@
+
 'use client';
+import { useState, useEffect, useMemo } from 'react';
 import {
   Card,
   CardContent,
@@ -13,15 +15,21 @@ import {
   type ChartConfig,
 } from "@/components/ui/chart";
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis, Pie, PieChart, Cell, Line, LineChart, Legend } from "recharts";
+import { db } from '@/lib/firebase';
+import { collection, onSnapshot, query, Timestamp } from 'firebase/firestore';
+import { format } from 'date-fns';
+import type { User, UserRole } from '@/hooks/use-auth';
+import type { Order } from '@/hooks/use-inquiries';
+import type { Produce } from '@/hooks/use-produce';
 
-const monthlyData = [
-  { month: "Jan", users: 186, listings: 80, sales: 12000 },
-  { month: "Feb", users: 305, listings: 200, sales: 28000 },
-  { month: "Mar", users: 237, listings: 120, sales: 19000 },
-  { month: "Apr", users: 73, listings: 190, sales: 21000 },
-  { month: "May", users: 209, listings: 130, sales: 25000 },
-  { month: "Jun", users: 214, listings: 140, sales: 27000 },
-];
+interface CropDoctorHistory {
+    id: string;
+    createdAt: Timestamp;
+}
+
+interface TrustScore {
+    trustScore: number;
+}
 
 const chartConfig: ChartConfig = {
   users: { label: "New Users", color: "hsl(var(--chart-1))" },
@@ -29,54 +37,153 @@ const chartConfig: ChartConfig = {
   sales: { label: "Sales (Rs.)", color: "hsl(var(--chart-3))" },
 };
 
-const userRolesData = [
-  { name: 'Farmers', value: 854, fill: 'hsl(var(--chart-1))' },
-  { name: 'Buyers', value: 350, fill: 'hsl(var(--chart-2))' },
-  { name: 'Admins', value: 5, fill: 'hsl(var(--chart-5))' },
-];
-
-const produceCategoryData = [
-  { name: 'Vegetables', value: 400, fill: 'hsl(var(--chart-1))' },
-  { name: 'Grains', value: 300, fill: 'hsl(var(--chart-2))' },
-  { name: 'Fruits', value: 300, fill: 'hsl(var(--chart-3))' },
-  { name: 'Spices', value: 200, fill: 'hsl(var(--chart-4))' },
-];
-
-const regionalData = [
-    { state: 'Maharashtra', sales: 45000, farmers: 250 },
-    { state: 'Karnataka', sales: 32000, farmers: 180 },
-    { state: 'Punjab', sales: 60000, farmers: 320 },
-    { state: 'Uttar Pradesh', sales: 55000, farmers: 400 },
-    { state: 'Gujarat', sales: 28000, farmers: 150 },
-];
-
 const regionalConfig: ChartConfig = {
     sales: { label: "Sales (Rs.)", color: "hsl(var(--chart-1))" },
     farmers: { label: "Active Farmers", color: "hsl(var(--chart-2))" },
 };
 
+
 export default function AnalyticsPage() {
+    const [totalSales, setTotalSales] = useState(0);
+    const [activeUsers, setActiveUsers] = useState(0);
+    const [avgTrustScore, setAvgTrustScore] = useState(0);
+    const [aiAdvisories, setAiAdvisories] = useState(0);
+    const [monthlyData, setMonthlyData] = useState<any[]>([]);
+    const [userRolesData, setUserRolesData] = useState<any[]>([]);
+    const [produceCategoryData, setProduceCategoryData] = useState<any[]>([]);
+    const [regionalData, setRegionalData] = useState<any[]>([]);
+
+    useEffect(() => {
+        // Orders listener for Total Sales
+        const ordersQuery = query(collection(db, 'orders'));
+        const ordersUnsubscribe = onSnapshot(ordersQuery, (snapshot) => {
+            const total = snapshot.docs
+                .map(doc => doc.data() as Order)
+                .filter(order => order.status === 'delivered')
+                .reduce((sum, order) => sum + order.totalPayable, 0);
+            setTotalSales(total);
+            
+            // Aggregate regional sales data
+            const regionalSales = snapshot.docs
+                .map(doc => doc.data() as Order)
+                .filter(order => order.status === 'delivered')
+                .reduce((acc, order) => {
+                    // This is a simplification. A real app would join user data.
+                    // For now, we can't get the state from the order directly.
+                    // This will be updated later if user location is added to orders.
+                    return acc;
+                }, {} as {[key: string]: number});
+            
+            // This part is incomplete as we don't have location on orders.
+        });
+
+        // Users listener for Active Users and Role Distribution
+        const usersQuery = query(collection(db, 'users'));
+        const usersUnsubscribe = onSnapshot(usersQuery, (snapshot) => {
+            const users = snapshot.docs.map(doc => doc.data() as User);
+            setActiveUsers(users.filter(u => u.status === 'Active' || u.status === 'Verified').length);
+
+            const roles = users.reduce((acc, user) => {
+                acc[user.role] = (acc[user.role] || 0) + 1;
+                return acc;
+            }, {} as Record<UserRole, number>);
+            setUserRolesData([
+                { name: 'Farmers', value: roles.farmer || 0, fill: 'hsl(var(--chart-1))' },
+                { name: 'Buyers', value: roles.buyer || 0, fill: 'hsl(var(--chart-2))' },
+                { name: 'Admins', value: roles.admin || 0, fill: 'hsl(var(--chart-5))' },
+            ]);
+        });
+
+        // Crop Doctor History listener
+        const advisoriesQuery = query(collection(db, 'cropDoctorHistory'));
+        const advisoriesUnsubscribe = onSnapshot(advisoriesQuery, (snapshot) => {
+            setAiAdvisories(snapshot.size);
+        });
+
+        // Trust Scores listener
+        const trustScoresQuery = query(collection(db, 'trustScores'));
+        const trustScoresUnsubscribe = onSnapshot(trustScoresQuery, (snapshot) => {
+            const scores = snapshot.docs.map(doc => (doc.data() as TrustScore).trustScore);
+            if (scores.length > 0) {
+                const avg = scores.reduce((sum, score) => sum + score, 0) / scores.length;
+                setAvgTrustScore(Math.round(avg));
+            }
+        });
+        
+        // Produce listener for Category Distribution
+        const produceQuery = query(collection(db, 'produce'));
+        const produceUnsubscribe = onSnapshot(produceQuery, (snapshot) => {
+            const produce = snapshot.docs.map(doc => doc.data() as Produce);
+            const categories = produce.reduce((acc, item) => {
+                acc[item.cropName] = (acc[item.cropName] || 0) + 1;
+                return acc;
+            }, {} as {[key: string]: number});
+            
+            const categoryFills = ['hsl(var(--chart-1))', 'hsl(var(--chart-2))', 'hsl(var(--chart-3))', 'hsl(var(--chart-4))'];
+            setProduceCategoryData(Object.entries(categories).map(([name, value], i) => ({
+                name,
+                value,
+                fill: categoryFills[i % categoryFills.length],
+            })));
+        });
+
+        // Combined listener for monthly growth chart
+        const growthUnsubscribe = onSnapshot(query(collection(db, 'users')), (usersSnapshot) => {
+            onSnapshot(query(collection(db, 'produce')), (produceSnapshot) => {
+                 const monthlyAgg: {[key: string]: { month: string, users?: number, listings?: number, sales?: number }} = {};
+                 
+                 usersSnapshot.docs.forEach(doc => {
+                     const user = doc.data();
+                     if (user.createdAt instanceof Timestamp) {
+                         const month = format(user.createdAt.toDate(), 'yyyy-MM');
+                         if (!monthlyAgg[month]) monthlyAgg[month] = { month };
+                         monthlyAgg[month].users = (monthlyAgg[month].users || 0) + 1;
+                     }
+                 });
+
+                 produceSnapshot.docs.forEach(doc => {
+                     const item = doc.data();
+                     if (item.listedAt instanceof Timestamp) {
+                         const month = format(item.listedAt.toDate(), 'yyyy-MM');
+                         if (!monthlyAgg[month]) monthlyAgg[month] = { month };
+                         monthlyAgg[month].listings = (monthlyAgg[month].listings || 0) + 1;
+                     }
+                 });
+                 
+                 setMonthlyData(Object.values(monthlyAgg).sort((a,b) => a.month.localeCompare(b.month)));
+            });
+        });
+
+
+        return () => {
+            ordersUnsubscribe();
+            usersUnsubscribe();
+            advisoriesUnsubscribe();
+            trustScoresUnsubscribe();
+            produceUnsubscribe();
+            growthUnsubscribe();
+        }
+    }, []);
+
   return (
     <div className="flex flex-col gap-6">
        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <Card>
             <CardHeader>
                 <CardTitle>Total Sales</CardTitle>
-                <CardDescription>Total transaction value this month</CardDescription>
+                <CardDescription>Total transaction value from delivered orders</CardDescription>
             </CardHeader>
             <CardContent>
-                <p className="text-3xl font-bold">Rs. 1,12,000</p>
-                 <p className="text-xs text-muted-foreground">+15.2% from last month</p>
+                <p className="text-3xl font-bold">Rs. {totalSales.toLocaleString()}</p>
             </CardContent>
         </Card>
          <Card>
             <CardHeader>
                 <CardTitle>Active Users</CardTitle>
-                <CardDescription>Users active in the last 30 days</CardDescription>
+                <CardDescription>Users with 'Active' or 'Verified' status</CardDescription>
             </CardHeader>
             <CardContent>
-                <p className="text-3xl font-bold">980</p>
-                 <p className="text-xs text-muted-foreground">+50 since yesterday</p>
+                <p className="text-3xl font-bold">{activeUsers}</p>
             </CardContent>
         </Card>
          <Card>
@@ -85,8 +192,10 @@ export default function AnalyticsPage() {
                 <CardDescription>Average score across all farmers</CardDescription>
             </CardHeader>
             <CardContent>
-                <p className="text-3xl font-bold">78</p>
-                 <p className="text-xs text-muted-foreground text-green-600">Healthy</p>
+                <p className="text-3xl font-bold">{avgTrustScore}</p>
+                 <p className={`text-xs font-semibold ${avgTrustScore > 70 ? 'text-green-600' : avgTrustScore > 40 ? 'text-yellow-600' : 'text-red-600'}`}>
+                    {avgTrustScore > 70 ? 'Healthy' : avgTrustScore > 40 ? 'Moderate' : 'Low'}
+                 </p>
             </CardContent>
         </Card>
          <Card>
@@ -95,8 +204,7 @@ export default function AnalyticsPage() {
                 <CardDescription>Total AI advisories generated</CardDescription>
             </CardHeader>
             <CardContent>
-                <p className="text-3xl font-bold">12,234</p>
-                 <p className="text-xs text-muted-foreground">+19% from last month</p>
+                <p className="text-3xl font-bold">{aiAdvisories.toLocaleString()}</p>
             </CardContent>
         </Card>
       </div>
@@ -104,20 +212,18 @@ export default function AnalyticsPage() {
       <Card>
         <CardHeader>
           <CardTitle>Platform Growth Overview</CardTitle>
-          <CardDescription>Monthly new users, listings, and sales volume.</CardDescription>
+          <CardDescription>Monthly new users and produce listings.</CardDescription>
         </CardHeader>
         <CardContent>
           <ChartContainer config={chartConfig} className="h-[350px] w-full">
             <BarChart data={monthlyData} margin={{ top: 20, right: 20, left: 20, bottom: 5 }}>
               <CartesianGrid vertical={false} />
-              <XAxis dataKey="month" tickLine={false} tickMargin={10} axisLine={false} />
+              <XAxis dataKey="month" tickLine={false} tickMargin={10} axisLine={false} tickFormatter={(value) => format(new Date(value), 'MMM yy')} />
               <YAxis yAxisId="left" orientation="left" stroke="hsl(var(--chart-1))" />
-              <YAxis yAxisId="right" orientation="right" stroke="hsl(var(--chart-3))" tickFormatter={(value) => `Rs. ${value/1000}k`} />
               <ChartTooltip content={<ChartTooltipContent />} />
               <Legend />
-              <Bar yAxisId="left" dataKey="users" fill="var(--color-users)" radius={4} />
-              <Bar yAxisId="left" dataKey="listings" fill="var(--color-listings)" radius={4} />
-              <Line yAxisId="right" type="monotone" dataKey="sales" stroke="var(--color-sales)" strokeWidth={2} dot={{ r: 4 }} />
+              <Bar yAxisId="left" dataKey="users" fill="var(--color-users)" radius={4} name="New Users" />
+              <Bar yAxisId="left" dataKey="listings" fill="var(--color-listings)" radius={4} name="New Listings" />
             </BarChart>
           </ChartContainer>
         </CardContent>
@@ -157,7 +263,7 @@ export default function AnalyticsPage() {
           <CardContent className="flex items-center justify-center">
              <ChartContainer config={{}} className="h-[250px] w-full">
                 <PieChart>
-                    <ChartTooltip content={<ChartTooltipContent hideLabel />} />
+                    <ChartTooltip content={<ChartTooltipContent nameKey="name" />} />
                     <Pie data={produceCategoryData} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={60} outerRadius={80}>
                          {produceCategoryData.map((entry, index) => (
                             <Cell key={`cell-${index}`} fill={entry.fill} />
@@ -169,26 +275,6 @@ export default function AnalyticsPage() {
           </CardContent>
         </Card>
       </div>
-       <Card>
-        <CardHeader>
-          <CardTitle>Regional Performance</CardTitle>
-          <CardDescription>Sales and farmer concentration by state.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <ChartContainer config={regionalConfig} className="h-[350px] w-full">
-            <BarChart data={regionalData}>
-              <CartesianGrid vertical={false} />
-              <XAxis dataKey="state" tickLine={false} tickMargin={10} axisLine={false} />
-              <YAxis yAxisId="left" orientation="left" stroke="hsl(var(--chart-1))" tickFormatter={(value) => `Rs. ${value/1000}k`} />
-              <YAxis yAxisId="right" orientation="right" stroke="hsl(var(--chart-2))" />
-              <ChartTooltip content={<ChartTooltipContent />} />
-              <Legend />
-              <Bar yAxisId="left" dataKey="sales" name="Sales (Rs.)" fill="var(--color-sales)" radius={4} />
-              <Bar yAxisId="right" dataKey="farmers" name="Farmers" fill="var(--color-farmers)" radius={4} />
-            </BarChart>
-          </ChartContainer>
-        </CardContent>
-      </Card>
     </div>
   );
 }
