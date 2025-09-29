@@ -39,7 +39,7 @@ export interface Order {
 
 interface OrderContextType {
   orders: Order[];
-  createOrder: (orderData: Omit<Order, 'id' | 'createdAt' | 'farmerAuthUid'>) => Promise<void>;
+  createOrder: (orderData: Omit<Order, 'id' | 'createdAt'>) => Promise<void>;
   updateOrderStatus: (orderId: string, status: Order['status']) => Promise<void>;
 }
 
@@ -74,20 +74,9 @@ export const OrderProvider = ({ children }: { children: ReactNode }) => {
     return () => unsubscribe();
   }, [user]);
 
-  const createOrder = async (orderData: Omit<Order, 'id' | 'createdAt' | 'farmerAuthUid'>) => {
-     const farmerUserQuery = query(collection(db, 'users'), where('digitalId', '==', orderData.farmerId));
-     const farmerUserSnap = await getDocs(farmerUserQuery);
-
-     let farmerAuthUid: string = '';
-     if (!farmerUserSnap.empty) {
-         farmerAuthUid = farmerUserSnap.docs[0].id;
-     } else {
-        throw new Error(`Could not find farmer with digital ID ${orderData.farmerId}`);
-     }
-
+  const createOrder = async (orderData: Omit<Order, 'id' | 'createdAt'>) => {
     await addDoc(collection(db, 'orders'), {
         ...orderData,
-        farmerAuthUid,
         createdAt: serverTimestamp(),
     });
   };

@@ -68,6 +68,7 @@ const cartItemSchema = z.object({
   cropName: z.string(),
   farmerId: z.string(),
   farmerName: z.string(),
+  farmerAuthUid: z.string(),
   unitPrice: z.number(),
   unitSize: z.number(),
   maxQuantity: z.number(), // max number of units
@@ -93,6 +94,7 @@ interface CartItem {
     cropName: string;
     farmerId: string;
     farmerName: string;
+    farmerAuthUid: string;
     unitPrice: number;
     unitSize: number;
     maxQuantity: number;
@@ -125,15 +127,12 @@ export default function BuyerDashboard() {
   }, [toast]);
   
   useEffect(() => {
-    // This effect runs when the cart changes.
-    // It compares the new cart with the previous state to see if an item was added.
     if (cart.length > cartRef.current.length) {
         const lastItem = cart[cart.length-1];
         if(lastItem) {
           showAddToCartToast(lastItem.requestedQuantity, lastItem.cropName);
         }
     }
-    // Update the ref to the current cart state for the next render.
     cartRef.current = cart;
   }, [cart, showAddToCartToast]);
 
@@ -146,7 +145,6 @@ export default function BuyerDashboard() {
             setMarketData(data);
         } catch (error) {
             console.error("Failed to fetch market data:", error);
-            // Silently fail for the user.
         } finally {
             setLoadingMarketData(false);
         }
@@ -188,15 +186,24 @@ export default function BuyerDashboard() {
                     title: 'Not enough stock',
                     description: `Cannot add more than the available ${produce.quantity} units.`,
                 });
-                return newCart; // Return original cart if stock is insufficient
+                return newCart;
             }
             newCart[existingItemIndex].requestedQuantity = newQuantity;
         } else {
+            if (!produce.farmerAuthUid) {
+                toast({
+                    variant: 'destructive',
+                    title: 'Cannot Add Item',
+                    description: 'This produce listing is missing farmer information.',
+                });
+                return newCart;
+            }
             newCart.push({
                 produceId: produce.id,
                 cropName: produce.cropName,
                 farmerId: produce.farmerId,
                 farmerName: produce.farmerName,
+                farmerAuthUid: produce.farmerAuthUid,
                 unitPrice: produce.unitPrice,
                 unitSize: produce.unitSize,
                 maxQuantity: produce.quantity,
@@ -252,13 +259,14 @@ export default function BuyerDashboard() {
             ordersByFarmer[item.farmerId] = {
                 farmerId: item.farmerId,
                 farmerName: item.farmerName,
+                farmerAuthUid: item.farmerAuthUid,
                 crops: [],
             };
         }
         ordersByFarmer[item.farmerId].crops.push({
             cropName: item.cropName,
-            quantity: item.requestedQuantity, // Number of units
-            unitPrice: item.unitPrice, // Price per unit
+            quantity: item.requestedQuantity,
+            unitPrice: item.unitPrice,
             total: item.requestedQuantity * item.unitPrice,
             produceId: item.produceId,
             unitSize: item.unitSize,
@@ -279,6 +287,7 @@ export default function BuyerDashboard() {
                 buyerName: user.name,
                 farmerId: orderData.farmerId,
                 farmerName: orderData.farmerName,
+                farmerAuthUid: orderData.farmerAuthUid,
                 crops: orderData.crops,
                 subtotal,
                 deliveryCharges,
@@ -571,3 +580,4 @@ export default function BuyerDashboard() {
     </div>
   );
 }
+
