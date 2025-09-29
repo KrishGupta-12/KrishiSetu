@@ -45,20 +45,16 @@ import {
   FormMessage,
 } from '@/components/ui/form';
 import {
-  MessageCircle,
   ArrowUp,
   ArrowDown,
   ShoppingCart,
   Search,
   X,
-  Phone,
-  ShieldCheck,
   Star,
   MinusCircle,
   PlusCircle,
   Truck,
   Warehouse,
-  Leaf,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
@@ -97,6 +93,17 @@ interface TrustScore {
     trustScore: number;
 }
 
+interface CartItem {
+    produceId: string;
+    cropName: string;
+    farmerId: string;
+    farmerName: string;
+    unitPrice: number;
+    maxQuantity: number;
+    requestedQuantity: number;
+    photoURL: string;
+}
+
 
 export default function BuyerDashboard() {
   const { user } = useAuth() as { user: User };
@@ -106,12 +113,14 @@ export default function BuyerDashboard() {
   const [searchTerm, setSearchTerm] = useState('');
   const [filters, setFilters] = useState({ cropType: 'all' });
   const [sort, setSort] = useState('newest');
-  const [cart, setCart] = useState<Produce[]>([]);
+  const [cart, setCart] = useState<CartItem[]>([]);
   const { toast } = useToast();
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [marketData, setMarketData] = useState<any>({});
   const [loadingMarketData, setLoadingMarketData] = useState(true);
   const [trustScores, setTrustScores] = useState<Record<string, number>>({});
+  const [itemQuantities, setItemQuantities] = useState<Record<string, number>>({});
+
 
   useEffect(() => {
     const fetchTrustScores = async () => {
@@ -170,51 +179,83 @@ export default function BuyerDashboard() {
     },
   });
 
-  const handleContact = (farmerName: string) => {
-    window.location.href = `mailto:demo-farmer@example.com?subject=Inquiry about your produce from KrishiSetu&body=Hello ${farmerName}, I\'m interested in your listing.`;
-  };
-
   const addToCart = (produce: Produce) => {
-    if (cart.find(item => item.id === produce.id)) {
+    const quantity = itemQuantities[produce.id] || 1;
+    
+    setCart(currentCart => {
+        const existingItemIndex = currentCart.findIndex(item => item.produceId === produce.id);
+
+        let newCart = [...currentCart];
+
+        if (existingItemIndex > -1) {
+            // Update quantity of existing item
+            const newQuantity = newCart[existingItemIndex].requestedQuantity + quantity;
+             if (newQuantity > produce.quantity) {
+                toast({
+                    variant: 'destructive',
+                    title: 'Not enough stock',
+                    description: `Cannot add more than the available ${produce.quantity}kg.`,
+                });
+                return newCart; // Return original cart
+            }
+            newCart[existingItemIndex].requestedQuantity = newQuantity;
+        } else {
+            // Add new item to cart
+            newCart.push({
+                produceId: produce.id,
+                cropName: produce.cropName,
+                farmerId: produce.farmerId,
+                farmerName: produce.farmerName,
+                unitPrice: produce.unitPrice,
+                maxQuantity: produce.quantity,
+                requestedQuantity: quantity,
+                photoURL: produce.photoURL,
+            });
+        }
+
         toast({
-            variant: 'destructive',
-            title: 'Already in Cart',
-            description: `${produce.cropName} is already in your inquiry cart.`,
+            title: 'Added to Cart',
+            description: `${quantity}kg of ${produce.cropName} has been added.`,
         });
-        return;
-    }
-    setCart(prev => [...prev, produce]);
-    toast({
-      title: 'Added to Cart',
-      description: `${produce.cropName} has been added to your inquiry cart.`,
+
+        // Reset quantity selector for this item
+        setItemQuantities(prev => ({...prev, [produce.id]: 1}));
+
+        return newCart;
     });
-  };
+};
+
 
   const removeFromCart = (produceId: string) => {
-    setCart(prev => prev.filter(item => item.id !== produceId));
-    const currentItems = form.getValues('items');
-    form.setValue('items', currentItems.filter(item => item.produceId !== produceId));
+    setCart(prev => prev.filter(item => item.produceId !== produceId));
   }
   
-  const updateCartItemsInForm = (cartData: Produce[]) => {
-      const formItems = cartData.map(item => ({
-          produceId: item.id,
-          cropName: item.cropName,
-          farmerId: item.farmerId,
-          farmerName: item.farmerName,
-          unitPrice: item.unitPrice,
-          maxQuantity: item.quantity,
-          requestedQuantity: 1,
-      }));
-      form.setValue('items', formItems);
+  const updateCartItemQuantity = (produceId: string, newQuantity: number) => {
+    setCart(currentCart => {
+        const itemToUpdate = currentCart.find(item => item.produceId === produceId);
+        if (!itemToUpdate) return currentCart;
+
+        const updatedQuantity = Math.max(1, Math.min(itemToUpdate.maxQuantity, newQuantity));
+        
+        return currentCart.map(item => 
+            item.produceId === produceId 
+            ? { ...item, requestedQuantity: updatedQuantity }
+            : item
+        );
+    });
   }
 
   const handleOpenCart = (open: boolean) => {
       if (open && cart.length > 0) {
-          updateCartItemsInForm(cart);
+          form.setValue('items', cart);
       }
       setIsCartOpen(open);
   }
+  
+  useEffect(() => {
+    form.setValue('items', cart);
+  }, [cart, form]);
+
 
   async function onOrderSubmit(values: z.infer<typeof orderSchema>) {
     if (!user) return;
@@ -312,7 +353,6 @@ export default function BuyerDashboard() {
   
   const uniqueCropTypes = [...new Set(produceListings.map(p => p.cropName))];
   const watchDeliveryMode = form.watch('deliveryMode');
-  const watchedItems = form.watch('items');
   const formatAddressForDisplay = (addr: Address) => `${addr.recipientName}, ${addr.address}, ${addr.contactPhone}`;
 
   return (
@@ -328,44 +368,38 @@ export default function BuyerDashboard() {
           <DialogContent className="max-w-2xl">
             <DialogHeader>
               <DialogTitle>Order Cart</DialogTitle>
-              <DialogDescription>Review your items, specify quantities, and place your order.</DialogDescription>
+              <DialogDescription>Review your items and place your order.</DialogDescription>
             </DialogHeader>
             <Form {...form}>
             <form onSubmit={form.handleSubmit(onOrderSubmit)}>
                 <div className="max-h-[50vh] overflow-y-auto space-y-4 pr-4">
-                  {cart.length > 0 ? form.getValues('items').map((item, index) => {
+                  {cart.length > 0 ? cart.map((item, index) => {
                     return (
                         <div key={item.produceId} className="flex items-center justify-between gap-4 p-2 rounded-lg bg-secondary/30">
-                            <div className="flex-grow">
-                                <p className="font-semibold">{item.cropName}</p>
-                                <p className="text-sm text-muted-foreground">
-                                    Available: {item.maxQuantity}kg 
-                                </p>
-                                <div className="flex items-center gap-2 mt-2">
-                                     <Button type="button" variant="outline" size="icon" className="h-7 w-7"
-                                        onClick={() => form.setValue(`items.${index}.requestedQuantity`, Math.max(1, item.requestedQuantity - 1))}>
-                                        <MinusCircle className="h-4 w-4" />
-                                    </Button>
-                                    <FormField
-                                    control={form.control}
-                                    name={`items.${index}.requestedQuantity`}
-                                    render={({ field }) => (
-                                        <FormItem>
-                                            <FormControl>
-                                                <Input {...field}
-                                                    type="number"
-                                                    className="w-20 h-8 text-center"
-                                                    onChange={e => field.onChange(Math.min(item.maxQuantity, parseInt(e.target.value) || 0))}
-                                                />
-                                            </FormControl>
-                                        </FormItem>
-                                    )}
-                                    />
-                                    <Button type="button" variant="outline" size="icon" className="h-7 w-7"
-                                        onClick={() => form.setValue(`items.${index}.requestedQuantity`, Math.min(item.maxQuantity, item.requestedQuantity + 1))}>
-                                        <PlusCircle className="h-4 w-4" />
-                                    </Button>
-                                    <span className="text-sm text-muted-foreground">kg</span>
+                            <div className="flex items-center gap-4">
+                                <Image src={item.photoURL} alt={item.cropName} width={64} height={64} className="rounded-md object-cover"/>
+                                <div>
+                                    <p className="font-semibold">{item.cropName}</p>
+                                    <p className="text-sm text-muted-foreground">
+                                        Price: Rs. {item.unitPrice}/kg
+                                    </p>
+                                    <div className="flex items-center gap-2 mt-2">
+                                        <Button type="button" variant="outline" size="icon" className="h-7 w-7"
+                                            onClick={() => updateCartItemQuantity(item.produceId, item.requestedQuantity - 1)}>
+                                            <MinusCircle className="h-4 w-4" />
+                                        </Button>
+                                        <Input
+                                            type="number"
+                                            className="w-20 h-8 text-center"
+                                            value={item.requestedQuantity}
+                                            onChange={e => updateCartItemQuantity(item.produceId, parseInt(e.target.value) || 0)}
+                                        />
+                                        <Button type="button" variant="outline" size="icon" className="h-7 w-7"
+                                            onClick={() => updateCartItemQuantity(item.produceId, item.requestedQuantity + 1)}>
+                                            <PlusCircle className="h-4 w-4" />
+                                        </Button>
+                                        <span className="text-sm text-muted-foreground">kg</span>
+                                    </div>
                                 </div>
                             </div>
                             <Button variant="ghost" size="icon" onClick={() => removeFromCart(item.produceId)}><X className="h-4 w-4" /></Button>
@@ -421,7 +455,7 @@ export default function BuyerDashboard() {
                 </div>
                 <DialogFooter className="pt-4 mt-4 border-t">
                     <Button type="submit" disabled={cart.length === 0} className="w-full">
-                        Place Order ({watchedItems.length} {watchedItems.length === 1 ? 'item' : 'items'})
+                        Place Order ({cart.length} {cart.length === 1 ? 'item' : 'items'})
                     </Button>
                 </DialogFooter>
             </form>
@@ -475,6 +509,7 @@ export default function BuyerDashboard() {
           const marketPriceDiff = getPriceDifference(produce.unitPrice, produce.cropName);
           const forecast = marketData.prices?.find((p:any) => p.commodity === produce.cropName)?.forecast || 'stable';
           const score = trustScores[produce.farmerId];
+          const quantity = itemQuantities[produce.id] || 1;
 
           return (
             <Card key={produce.id} className="flex flex-col">
@@ -516,7 +551,26 @@ export default function BuyerDashboard() {
                 </div>
                  <p className="text-sm text-muted-foreground pt-1">{produce.quantity}kg available</p>
               </CardContent>
-              <CardFooter className="p-4 pt-0">
+              <CardFooter className="p-4 pt-0 flex-col items-stretch gap-2">
+                 <div className="flex items-center gap-2">
+                    <Button type="button" variant="outline" size="icon" className="h-8 w-8"
+                        onClick={() => setItemQuantities(prev => ({...prev, [produce.id]: Math.max(1, (prev[produce.id] || 1) - 1)}))}>
+                        <MinusCircle className="h-4 w-4" />
+                    </Button>
+                    <Input
+                        type="number"
+                        className="w-full h-8 text-center"
+                        value={quantity}
+                        onChange={e => {
+                            const val = parseInt(e.target.value) || 1;
+                            setItemQuantities(prev => ({...prev, [produce.id]: Math.min(produce.quantity, Math.max(1, val))}))
+                        }}
+                    />
+                    <Button type="button" variant="outline" size="icon" className="h-8 w-8"
+                       onClick={() => setItemQuantities(prev => ({...prev, [produce.id]: Math.min(produce.quantity, (prev[produce.id] || 1) + 1)}))}>
+                        <PlusCircle className="h-4 w-4" />
+                    </Button>
+                </div>
                 <Button onClick={() => addToCart(produce)} className="w-full bg-accent hover:bg-accent/90 text-accent-foreground">
                   <ShoppingCart className="mr-2 h-4 w-4" /> Add to Cart
                 </Button>
@@ -529,3 +583,5 @@ export default function BuyerDashboard() {
     </div>
   );
 }
+
+    
