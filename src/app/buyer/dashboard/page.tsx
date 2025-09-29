@@ -110,7 +110,7 @@ export default function BuyerDashboard() {
   const { createOrder } = useOrders();
   const router = useRouter();
   const [searchTerm, setSearchTerm] = useState('');
-  const [filters, setFilters] = useState({ cropType: 'all' });
+  const [filters, setFilters] = useState({ cropType: 'all', market: 'Pune' });
   const [sort, setSort] = useState('newest');
   const [cart, setCart] = useState<CartItem[]>([]);
   const { toast } = useToast();
@@ -142,7 +142,7 @@ export default function BuyerDashboard() {
     async function fetchMarketData() {
         try {
             setLoadingMarketData(true);
-            const data = await getMarketData(); // Fetch general market data on load
+            const data = await getMarketData({ market: filters.market });
             setMarketData(data);
         } catch (error) {
             console.error("Failed to fetch market data:", error);
@@ -151,7 +151,7 @@ export default function BuyerDashboard() {
         }
     }
     fetchMarketData();
-  }, []);
+  }, [filters.market]);
   
   const savedAddresses = useMemo(() => {
     const addresses = [];
@@ -330,9 +330,9 @@ export default function BuyerDashboard() {
       .filter(p => p.status === 'available');
       
     if (sort === 'price-asc') {
-      result.sort((a, b) => a.unitPrice - b.unitPrice);
+      result.sort((a, b) => (a.unitPrice / a.unitSize) - (b.unitPrice / b.unitSize));
     } else if (sort === 'price-desc') {
-      result.sort((a, b) => b.unitPrice - a.unitPrice);
+      result.sort((a, b) => (b.unitPrice / b.unitSize) - (a.unitPrice / a.unitSize));
     } else {
         result.sort((a, b) => (b.listedAt?.toMillis() || 0) - (a.listedAt?.toMillis() || 0));
     }
@@ -459,6 +459,16 @@ export default function BuyerDashboard() {
           <Input placeholder="Search by crop name..." className="pl-10" value={searchTerm} onChange={e => setSearchTerm(e.target.value)} />
         </div>
         <div className="flex gap-4">
+           <Select value={filters.market} onValueChange={value => setFilters(f => ({...f, market: value}))}>
+            <SelectTrigger className="w-full md:w-[180px]">
+              <SelectValue placeholder="Filter by Market" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="Pune">Pune</SelectItem>
+              <SelectItem value="Nashik">Nashik</SelectItem>
+              <SelectItem value="Mumbai">Mumbai</SelectItem>
+            </SelectContent>
+          </Select>
           <Select value={filters.cropType} onValueChange={value => setFilters(f => ({...f, cropType: value}))}>
             <SelectTrigger className="w-full md:w-[180px]">
               <SelectValue placeholder="Filter by Crop" />
@@ -474,8 +484,8 @@ export default function BuyerDashboard() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="newest">Newest</SelectItem>
-              <SelectItem value="price-asc">Price: Low to High</SelectItem>
-              <SelectItem value="price-desc">Price: High to Low</SelectItem>
+              <SelectItem value="price-asc">Price/kg: Low to High</SelectItem>
+              <SelectItem value="price-desc">Price/kg: High to Low</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -497,7 +507,7 @@ export default function BuyerDashboard() {
         {filteredAndSortedProduce.map((produce) => {
           const pricePerKg = produce.unitPrice / produce.unitSize;
           const marketPriceInfo = marketData?.prices?.find((p:any) => p.commodity === produce.cropName);
-          const marketPriceDiff = marketPriceInfo?.price_difference_percentage;
+          const priceDiff = marketPriceInfo ? ((pricePerKg - marketPriceInfo.modal_price) / marketPriceInfo.modal_price) * 100 : undefined;
           const forecast = marketPriceInfo?.forecast || 'stable';
           const score = produce.farmerTrustScore;
           const quantity = itemQuantities[produce.id] || 1;
@@ -530,8 +540,8 @@ export default function BuyerDashboard() {
                   <div>
                     <p className="text-lg font-semibold text-primary">Rs. {produce.unitPrice} / {produce.unitDescription}</p>
                     <p className="text-sm font-medium text-muted-foreground">(Rs. {pricePerKg.toFixed(2)}/kg)</p>
-                     {marketPriceDiff !== undefined && !loadingMarketData && <p className={`text-xs ${marketPriceDiff > 0 ? 'text-red-500' : 'text-green-600'}`}>
-                        {marketPriceDiff > 0 ? `+${marketPriceDiff}` : marketPriceDiff}% vs market avg/kg
+                     {priceDiff !== undefined && !loadingMarketData && <p className={`text-xs ${priceDiff > 0 ? 'text-red-500' : 'text-green-600'}`}>
+                        {priceDiff > 0 ? `+${priceDiff.toFixed(0)}` : priceDiff.toFixed(0)}% vs market avg/kg
                      </p>}
                   </div>
                   <div className="flex items-center gap-1 text-sm text-muted-foreground">

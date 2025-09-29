@@ -13,6 +13,7 @@ import { z } from 'zod';
 const MarketDataInputSchema = z.object({
   unitPrice: z.number().optional().describe("The farmer's selling price per unit."),
   unitSize: z.number().optional().describe("The size of the unit in kg."),
+  market: z.string().optional().describe("The market to fetch data for (e.g., 'Pune', 'Nashik'). Defaults to 'Pune'."),
 });
 export type MarketDataInput = z.infer<typeof MarketDataInputSchema>;
 
@@ -37,10 +38,13 @@ export async function getMarketData(input: MarketDataInput = {}): Promise<Market
 const mandiPriceTool = ai.defineTool(
   {
     name: 'mandiPriceTool',
-    description: 'Fetches the latest agricultural commodity prices from a specified market (Pune).',
-    inputSchema: z.object({}),
+    description: 'Fetches the latest agricultural commodity prices from a specified market.',
+    inputSchema: z.object({
+      market: z.string().optional().default('Pune'),
+    }),
     outputSchema: z.object({
       records: z.array(z.object({
+        market: z.string(),
         commodity: z.string(),
         min_price: z.string(),
         max_price: z.string(),
@@ -48,18 +52,36 @@ const mandiPriceTool = ai.defineTool(
       })),
     }),
   },
-  async () => {
+  async ({ market }) => {
     // In a real app, this would hit a live API endpoint.
-    // For this demo, we're returning mock data that resembles a real API response.
-    // This data is sourced from data.gov.in for the Pune market.
-    return {
+    // For this demo, we're returning a larger, more realistic mock dataset
+    // that resembles a real API response from data.gov.in.
+    const mockApiData = {
       records: [
-        { commodity: 'Tomatoes', min_price: '2000', max_price: '2500', modal_price: '2200' },
-        { commodity: 'Corn', min_price: '700', max_price: '900', modal_price: '800' },
-        { commodity: 'Wheat', min_price: '1750', max_price: '1850', modal_price: '1800' },
-        { commodity: 'Onions', min_price: '1500', max_price: '2000', modal_price: '1700' },
-        { commodity: 'Sugarcane', min_price: '280', max_price: '320', modal_price: '300' },
+        // Pune Market Data
+        { market: 'Pune', commodity: 'Tomatoes', min_price: '2000', max_price: '2500', modal_price: '2200' },
+        { market: 'Pune', commodity: 'Corn', min_price: '700', max_price: '900', modal_price: '800' },
+        { market: 'Pune', commodity: 'Wheat', min_price: '1750', max_price: '1850', modal_price: '1800' },
+        { market: 'Pune', commodity: 'Onions', min_price: '1500', max_price: '2000', modal_price: '1700' },
+        { market: 'Pune', commodity: 'Sugarcane', min_price: '280', max_price: '320', modal_price: '300' },
+        { market: 'Pune', commodity: 'Potatoes', min_price: '1800', max_price: '2200', modal_price: '2000' },
+        
+        // Nashik Market Data
+        { market: 'Nashik', commodity: 'Grapes', min_price: '4000', max_price: '6000', modal_price: '5500' },
+        { market: 'Nashik', commodity: 'Onions', min_price: '1600', max_price: '2100', modal_price: '1800' },
+        { market: 'Nashik', commodity: 'Tomatoes', min_price: '1900', max_price: '2400', modal_price: '2100' },
+        { market: 'Nashik', commodity: 'Pomegranate', min_price: '7000', max_price: '9000', modal_price: '8000' },
+
+        // Mumbai Market Data
+        { market: 'Mumbai', commodity: 'Mangoes', min_price: '3000', max_price: '5000', modal_price: '4000' },
+        { market: 'Mumbai', commodity: 'Onions', min_price: '1700', max_price: '2200', modal_price: '1900' },
+        { market: 'Mumbai', commodity: 'Potatoes', min_price: '2000', max_price: '2400', modal_price: '2200' },
+        { market: 'Mumbai', commodity: 'Tomatoes', min_price: '2200', max_price: '2800', modal_price: '2500' },
       ],
+    };
+    
+    return {
+      records: mockApiData.records.filter(record => record.market === market),
     };
   }
 );
@@ -72,7 +94,8 @@ const prompt = ai.definePrompt({
   tools: [mandiPriceTool],
   prompt: `
     You are a market analysis AI for the KrishiSetu platform.
-    Your task is to use the mandiPriceTool to fetch the latest commodity prices (which are per quintal).
+    Your task is to use the mandiPriceTool to fetch the latest commodity prices from the specified market (defaulting to Pune if not provided).
+    The prices from the tool are per quintal (100 kg).
     Then, for each commodity, provide a simple price forecast ('up', 'down', or 'stable').
     
     Base your forecast on a simple mock logic:
@@ -83,14 +106,15 @@ const prompt = ai.definePrompt({
     {{#if unitPrice}}
     Additionally, you have been given a farmer's price for a specific commodity.
     The farmer's price per unit is {{unitPrice}} and the unit size is {{unitSize}} kg.
-    Calculate the farmer's price per kg.
-    Then, calculate the percentage difference between the farmer's per-kg price and the modal market price per kg.
-    Set this value in the 'price_difference_percentage' field for the relevant commodity. The formula is: ((farmer_price_per_kg - modal_price_per_kg) / modal_price_per_kg) * 100.
+    First, calculate the farmer's price per kg.
+    Then, for the relevant commodity in the tool's response, calculate the percentage difference between the farmer's per-kg price and the modal market price per kg.
+    The formula is: ((farmer_price_per_kg - modal_price_per_kg) / modal_price_per_kg) * 100, where the modal_price_per_kg is modal_price / 100.
+    Set this value in the 'price_difference_percentage' field for that commodity.
     Round the result to a whole number.
     {{/if}}
 
-    IMPORTANT: Do not perform any calculations or conversions on the price values themselves inside the main prices array.
-    Return the prices as they are given by the tool, but as numbers instead of strings. The conversion to per-kg for the main list will be handled later.
+    IMPORTANT: Do not perform any conversions on the main price values (min_price, max_price, modal_price) in the final output array.
+    Return the prices from the tool as they are, but convert them to numbers. The per-kg conversion for the main list will be handled later.
   `,
 });
 
