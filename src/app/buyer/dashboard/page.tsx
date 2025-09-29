@@ -65,19 +65,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useInquiries } from '@/hooks/use-inquiries';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Separator } from '@/components/ui/separator';
-
-// Mock data, in a real app this would come from an API
-const marketPrices = {
-  Tomatoes: 22,
-  Corn: 8,
-  Wheat: 18,
-};
-
-const priceForecasts = {
-  Tomatoes: 'up',
-  Corn: 'down',
-  Wheat: 'stable',
-};
+import { getMarketData } from '@/ai/flows/mandi-price-flow';
 
 const inquiryItemSchema = z.object({
   produceId: z.string(),
@@ -116,6 +104,28 @@ export default function BuyerDashboard() {
   const [cart, setCart] = useState<Produce[]>([]);
   const { toast } = useToast();
   const [isCartOpen, setIsCartOpen] = useState(false);
+  const [marketData, setMarketData] = useState<any>({});
+  const [loadingMarketData, setLoadingMarketData] = useState(true);
+
+  useEffect(() => {
+    async function fetchMarketData() {
+        try {
+            setLoadingMarketData(true);
+            const data = await getMarketData();
+            setMarketData(data);
+        } catch (error) {
+            console.error("Failed to fetch market data:", error);
+            toast({
+                variant: 'destructive',
+                title: 'Could not load market prices',
+                description: 'Live market data is currently unavailable.'
+            });
+        } finally {
+            setLoadingMarketData(false);
+        }
+    }
+    fetchMarketData();
+  }, [toast]);
   
   const savedAddresses = useMemo(() => {
     const addresses = [];
@@ -227,10 +237,11 @@ export default function BuyerDashboard() {
     return result;
   }, [produceListings, searchTerm, filters, sort]);
 
-  const getPriceDifference = (price: string, cropName: keyof typeof marketPrices) => {
+  const getPriceDifference = (price: string, cropName: string) => {
     const itemPrice = parseFloat(price.split('/')[0].replace('Rs. ', ''));
-    const marketPrice = marketPrices[cropName];
-    if (!marketPrice) return null;
+    const marketPriceInfo = marketData.prices?.find((p: any) => p.commodity === cropName);
+    if (!marketPriceInfo) return null;
+    const marketPrice = marketPriceInfo.modal_price;
     const diff = ((itemPrice - marketPrice) / marketPrice) * 100;
     return diff.toFixed(0);
   };
@@ -416,8 +427,8 @@ export default function BuyerDashboard() {
       ) : (
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
         {filteredAndSortedProduce.map((produce) => {
-          const marketPriceDiff = getPriceDifference(produce.price, produce.cropName as keyof typeof marketPrices);
-          const forecast = priceForecasts[produce.cropName as keyof typeof priceForecasts];
+          const marketPriceDiff = getPriceDifference(produce.price, produce.cropName);
+          const forecast = marketData.prices?.find((p:any) => p.commodity === produce.cropName)?.forecast || 'stable';
 
           return (
             <Card key={produce.id} className="flex flex-col">
@@ -471,7 +482,7 @@ export default function BuyerDashboard() {
                 <div className="mt-2 flex justify-between items-baseline">
                   <div>
                     <p className="text-lg font-semibold text-primary">{produce.price}</p>
-                     {marketPriceDiff && <p className={`text-xs ${parseFloat(marketPriceDiff) > 0 ? 'text-red-500' : 'text-green-600'}`}>
+                     {marketPriceDiff && !loadingMarketData && <p className={`text-xs ${parseFloat(marketPriceDiff) > 0 ? 'text-red-500' : 'text-green-600'}`}>
                         {parseFloat(marketPriceDiff) > 0 ? `+${marketPriceDiff}` : marketPriceDiff}% vs market
                      </p>}
                   </div>
