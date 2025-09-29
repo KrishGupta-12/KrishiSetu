@@ -8,7 +8,7 @@
  */
 
 import { ai } from '@/ai/genkit';
-import { z } from 'genkit';
+import { z } from 'zod';
 
 const MarketDataInputSchema = z.object({});
 export type MarketDataInput = z.infer<typeof MarketDataInputSchema>;
