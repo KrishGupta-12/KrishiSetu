@@ -84,16 +84,6 @@ export const OrderProvider = ({ children }: { children: ReactNode }) => {
   const updateOrderStatus = async (orderId: string, status: Order['status']) => {
     const orderRef = doc(db, 'orders', orderId);
     await updateDoc(orderRef, { status });
-
-    if (status === 'confirmed') {
-      const order = orders.find(o => o.id === orderId);
-      if (order) {
-        for (const crop of order.crops) {
-          const produceRef = doc(db, 'produce', crop.produceId);
-          await updateProduceDoc(produceRef, { status: 'reserved' });
-        }
-      }
-    }
   };
 
   return (
