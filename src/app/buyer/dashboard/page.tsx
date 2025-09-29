@@ -1,10 +1,13 @@
+
 'use client';
 
 import Image from 'next/image';
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import * as z from 'zod';
+import { collection, getDocs, where, query } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
 
 import {
   Card,
@@ -78,27 +81,13 @@ const priceForecasts = {
   Wheat: 'stable',
 };
 
-const farmerData: any = {
-    'farmer-1': {
-        digitalId: 'UKJ789P123',
-        trustScore: 88,
-        status: 'Verified',
-        location: 'Pune, Maharashtra',
-    },
-    'farmer-2': {
-        digitalId: 'XYZ456Q789',
-        trustScore: 65,
-        status: 'Verified',
-        location: 'Nashik, Maharashtra',
-    }
-}
-
 const inquiryItemSchema = z.object({
   produceId: z.string(),
   cropName: z.string(),
   quantity: z.string(),
   price: z.string(),
   farmerName: z.string(),
+  farmerId: z.string(),
   requestedQuantity: z.number().min(1, "Quantity must be at least 1"),
 });
 
@@ -129,6 +118,7 @@ export default function BuyerDashboard() {
   const [cart, setCart] = useState<Produce[]>([]);
   const { toast } = useToast();
   const [isCartOpen, setIsCartOpen] = useState(false);
+  const [farmerDetails, setFarmerDetails] = useState<{[key: string]: User}>({});
 
   const savedAddresses = useMemo(() => {
     const addresses = [];
@@ -137,7 +127,7 @@ export default function BuyerDashboard() {
         addresses.push(...user.additionalAddresses);
     }
     return addresses;
-}, [user]);
+  }, [user]);
 
   const form = useForm<z.infer<typeof inquirySchema>>({
     resolver: zodResolver(inquirySchema),
@@ -183,6 +173,7 @@ export default function BuyerDashboard() {
           quantity: item.quantity,
           price: item.price,
           farmerName: item.farmerName,
+          farmerId: item.farmerId,
           requestedQuantity: 1, // Default to 1
       }));
       form.setValue('items', formItems);
@@ -195,14 +186,13 @@ export default function BuyerDashboard() {
       setIsCartOpen(open);
   }
 
-  function onInquirySubmit(values: z.infer<typeof inquirySchema>) {
+  async function onInquirySubmit(values: z.infer<typeof inquirySchema>) {
     if (!user) return;
 
-    addInquiry({
+    await addInquiry({
       ...values,
       buyerId: user.id,
       buyerName: values.name,
-      status: 'Pending',
     });
     
     toast({
@@ -225,18 +215,36 @@ export default function BuyerDashboard() {
   const filteredAndSortedProduce = useMemo(() => {
     let result = produceListings
       .filter(p => p.cropName.toLowerCase().includes(searchTerm.toLowerCase()))
-      .filter(p => filters.cropType === 'all' || p.cropName === filters.cropType);
+      .filter(p => filters.cropType === 'all' || p.cropName === filters.cropType)
+      .filter(p => p.status === 'Available');
       
     // Sorting logic
     if (sort === 'price-asc') {
       result.sort((a, b) => parseFloat(a.price.split('/')[0].replace('Rs. ', '')) - parseFloat(b.price.split('/')[0].replace('Rs. ', '')));
     } else if (sort === 'price-desc') {
       result.sort((a, b) => parseFloat(b.price.split('/')[0].replace('Rs. ', '')) - parseFloat(a.price.split('/')[0].replace('Rs. ', '')));
+    } else {
+        result.sort((a, b) => (b.createdAt?.toMillis() || 0) - (a.createdAt?.toMillis() || 0));
     }
-    // Add more sorting for freshness/distance if data is available
 
     return result;
   }, [produceListings, searchTerm, filters, sort]);
+
+  useEffect(() => {
+    const fetchFarmerDetails = async () => {
+        const farmerIds = [...new Set(filteredAndSortedProduce.map(p => p.farmerId))];
+        if (farmerIds.length === 0) return;
+
+        const newFarmerDetails: {[key: string]: User} = {};
+        const farmersQuery = query(collection(db, 'users'), where('__name__', 'in', farmerIds));
+        const querySnapshot = await getDocs(farmersQuery);
+        querySnapshot.forEach(doc => {
+            newFarmerDetails[doc.id] = {id: doc.id, ...doc.data()} as User;
+        });
+        setFarmerDetails(prev => ({...prev, ...newFarmerDetails}));
+    };
+    fetchFarmerDetails();
+  }, [filteredAndSortedProduce]);
 
   const getPriceDifference = (price: string, cropName: keyof typeof marketPrices) => {
     const itemPrice = parseFloat(price.split('/')[0].replace('Rs. ', ''));
@@ -427,7 +435,7 @@ export default function BuyerDashboard() {
       ) : (
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
         {filteredAndSortedProduce.map((produce) => {
-          const farmer = farmerData[produce.farmerId];
+          const farmer = farmerDetails[produce.farmerId];
           const marketPriceDiff = getPriceDifference(produce.price, produce.cropName as keyof typeof marketPrices);
           const forecast = priceForecasts[produce.cropName as keyof typeof priceForecasts];
 
@@ -438,7 +446,7 @@ export default function BuyerDashboard() {
                   <Image
                     src={produce.photoUrl}
                     alt={produce.cropName}
-                    layout="fill"
+                    fill
                     objectFit="cover"
                     className="rounded-t-lg"
                     data-ai-hint={produce.photoHint}
@@ -462,13 +470,11 @@ export default function BuyerDashboard() {
                         <DialogHeader>
                             <DialogTitle>Farmer Profile</DialogTitle>
                         </DialogHeader>
-                        <div className="space-y-4">
-                            <p><strong>Name:</strong> {produce.farmerName}</p>
-                            <p><strong>Location:</strong> {farmer?.location}</p>
-                            <div className="flex items-center gap-2"><strong>Digital ID:</strong> <Badge variant="secondary">{farmer?.digitalId}</Badge></div>
-                            <div className="flex items-center gap-2"><strong>Trust Score:</strong> <div className="flex items-center">{farmer?.trustScore} <Star className="h-4 w-4 ml-1 text-yellow-500 fill-yellow-500"/></div></div>
-                            <p><strong>Crops Listed:</strong> {produceListings.filter(p => p.farmerId === produce.farmerId).map(p => p.cropName).join(', ')}</p>
-                        </div>
+                        {farmer && <div className="space-y-4">
+                            <p><strong>Name:</strong> {farmer.name}</p>
+                            <div className="flex items-center gap-2"><strong>Digital ID:</strong> <Badge variant="secondary">{farmer.digitalId}</Badge></div>
+                            <div className="flex items-center gap-2"><strong>Trust Score:</strong> <div className="flex items-center">{farmer.trustScore} <Star className="h-4 w-4 ml-1 text-yellow-500 fill-yellow-500"/></div></div>
+                        </div>}
                          <DialogFooter>
                             <Button onClick={() => handleContact(produce.farmerName)} className="w-full">
                                 <MessageCircle className="mr-2 h-4 w-4" /> Contact Farmer (Mock)
@@ -479,7 +485,7 @@ export default function BuyerDashboard() {
                 
                 <div className="flex items-center gap-2">
                   {farmer?.status === 'Verified' && <Badge variant="outline" className="border-green-500 text-green-700 flex items-center gap-1"><ShieldCheck className="h-3 w-3" />Verified</Badge>}
-                  <Badge variant="secondary" className="flex items-center gap-1">{farmer?.trustScore} <Star className="h-3 w-3"/></Badge>
+                  {farmer?.trustScore && <Badge variant="secondary" className="flex items-center gap-1">{farmer.trustScore} <Star className="h-3 w-3"/></Badge>}
                 </div>
 
                 <div className="mt-2 flex justify-between items-baseline">

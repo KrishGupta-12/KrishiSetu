@@ -15,7 +15,7 @@ import {
   signOut,
   type User as FirebaseUser,
 } from 'firebase/auth';
-import { doc, setDoc, getDoc, updateDoc, onSnapshot } from 'firebase/firestore';
+import { doc, setDoc, getDoc, updateDoc, onSnapshot, serverTimestamp } from 'firebase/firestore';
 import { auth, db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
 
@@ -42,6 +42,7 @@ export interface User {
   primaryAddress?: Address;
   additionalAddresses?: Address[];
   buyerType?: BuyerType;
+  trustScore?: number;
 }
 
 interface AuthContextType {
@@ -51,16 +52,8 @@ interface AuthContextType {
   signup: (name: string, email: string, pass: string, role: UserRole, buyerType?: BuyerType) => Promise<void>;
   logout: () => void;
   updateUserStatus: (userId: string, status: UserStatus, reason?: string) => Promise<void>;
-  updateUserProfile: (data: Partial<User>) => void;
+  updateUserProfile: (data: Partial<User>) => Promise<void>;
 }
-
-// Initial user roles for demo purposes. In a real app, you might have a more robust role management system.
-const userRoles: Record<string, UserRole> = {
-  'farmer@krishisetu.com': 'farmer',
-  'buyer@krishisetu.com': 'buyer',
-  'admin@krishisetu.com': 'admin',
-};
-
 
 export const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
@@ -84,11 +77,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } else {
         setUser(null);
         setLoading(false);
+        router.push('/login');
       }
     });
 
     return () => unsubscribeAuth();
-  }, []);
+  }, [router]);
 
   const login = async (email: string, pass: string) => {
     await signInWithEmailAndPassword(auth, email, pass);
@@ -96,20 +90,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   
   const signup = async (name: string, email: string, pass: string, role: UserRole, buyerType?: BuyerType) => {
       const userCredential = await createUserWithEmailAndPassword(auth, email, pass);
-      const user = userCredential.user;
+      const fbUser = userCredential.user;
+      
+      const digitalId = `${role.slice(0,1).toUpperCase()}-${fbUser.uid.slice(0,6).toUpperCase()}`;
+
       const newUser: Omit<User, 'id'> = {
-          email: user.email!,
+          email: fbUser.email!,
           name,
           role,
           status: role === 'farmer' ? 'Pending' : 'Active',
+          digitalId,
+          trustScore: role === 'farmer' ? 20 : undefined, // Start with base score
           ...(role === 'buyer' && { buyerType: buyerType || 'individual' })
       }
-      await setDoc(doc(db, "users", user.uid), newUser);
+      await setDoc(doc(db, "users", fbUser.uid), newUser);
   };
 
   const logout = async () => {
     await signOut(auth);
-    router.push('/login');
   };
 
   const updateUserStatus = async (userId: string, status: UserStatus, reason?: string) => {

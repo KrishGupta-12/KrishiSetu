@@ -28,8 +28,6 @@ export interface Order {
   farmer: {
     name: string;
     id: string;
-    contact: string;
-    village: string;
   };
   items: {
     id: string;
@@ -39,7 +37,7 @@ export interface Order {
     unitPrice: number;
     total: number;
   }[];
-  deliveryCharges: number;
+  total: number;
   payment: {
     mode: string;
     transactionId: string;
@@ -55,9 +53,10 @@ interface InvoiceProps {
 
 export function Invoice({ order }: InvoiceProps) {
     const subtotal = order.items.reduce((acc, item) => acc + item.total, 0);
+    const isDelivery = order.buyer.address !== 'Self-pickup';
+    const deliveryCharges = isDelivery ? 150 : 0;
     const platformFee = subtotal * 0.02;
     const taxes = (subtotal + platformFee) * 0.05;
-    const totalPayable = subtotal + order.deliveryCharges + platformFee + taxes;
 
   return (
     <div className="p-8 bg-white text-black max-w-4xl mx-auto rounded-lg shadow-lg font-sans">
@@ -89,8 +88,6 @@ export function Invoice({ order }: InvoiceProps) {
           <h2 className="font-bold text-gray-700 mb-2">Farmer Details</h2>
           <p><strong>{order.farmer.name}</strong></p>
           <p className="text-gray-600">Farmer ID: {order.farmer.id}</p>
-          <p className="text-gray-600">Contact: 'N/A'</p>
-          <p className="text-gray-600">Village: 'N/A'</p>
         </div>
       </div>
 
@@ -132,7 +129,7 @@ export function Invoice({ order }: InvoiceProps) {
                     </TableRow>
                      <TableRow>
                         <TableCell className="text-gray-600">Delivery Charges</TableCell>
-                        <TableCell className="text-right font-medium">Rs. {order.deliveryCharges.toFixed(2)}</TableCell>
+                        <TableCell className="text-right font-medium">Rs. {deliveryCharges.toFixed(2)}</TableCell>
                     </TableRow>
                      <TableRow>
                         <TableCell className="text-gray-600">Platform Service Fee (2%)</TableCell>
@@ -144,7 +141,7 @@ export function Invoice({ order }: InvoiceProps) {
                     </TableRow>
                     <TableRow className="font-bold text-base bg-gray-50">
                         <TableCell>Total Payable</TableCell>
-                        <TableCell className="text-right">Rs. {totalPayable.toFixed(2)}</TableCell>
+                        <TableCell className="text-right">Rs. {order.total.toFixed(2)}</TableCell>
                     </TableRow>
                 </TableBody>
             </Table>

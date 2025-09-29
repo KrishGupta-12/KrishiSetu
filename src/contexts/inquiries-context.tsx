@@ -1,7 +1,11 @@
+
 'use client';
 
-import React, { createContext, useState, useContext, ReactNode } from 'react';
-import { useProduce } from '@/hooks/use-produce';
+import React, { createContext, useState, useContext, ReactNode, useEffect } from 'react';
+import { collection, addDoc, updateDoc, onSnapshot, doc, query, where, orderBy } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
+import { useAuth } from '@/hooks/use-auth';
+import { updateProduce } from '@/hooks/use-produce';
 
 // Define the shape of a single item in an inquiry
 export interface InquiryItem {
@@ -10,6 +14,7 @@ export interface InquiryItem {
   quantity: string;
   price: string;
   farmerName: string;
+  farmerId: string;
   requestedQuantity: number;
 }
 
@@ -24,48 +29,72 @@ export interface Inquiry {
   items: InquiryItem[];
   status: 'Pending' | 'Accepted' | 'Rejected' | 'Paid';
   rejectionReason?: string;
+  createdAt: any; // Firestore timestamp
 }
 
 // Define the context type
 interface InquiryContextType {
   inquiries: Inquiry[];
-  addInquiry: (inquiry: Omit<Inquiry, 'id' | 'status'>) => void;
-  updateInquiryStatus: (inquiryId: string, status: 'Accepted' | 'Rejected' | 'Paid', reason?: string) => void;
+  addInquiry: (inquiry: Omit<Inquiry, 'id' | 'status' | 'createdAt'>) => Promise<void>;
+  updateInquiryStatus: (inquiryId: string, status: 'Accepted' | 'Rejected' | 'Paid', reason?: string) => Promise<void>;
 }
 
 export const InquiryContext = createContext<InquiryContextType | undefined>(undefined);
 
-// Initial mock data
-const initialInquiries: Inquiry[] = [];
-
 export const InquiryProvider = ({ children }: { children: ReactNode }) => {
-  const [inquiries, setInquiries] = useState<Inquiry[]>(initialInquiries);
-  const { updateProduce } = useProduce();
+  const [inquiries, setInquiries] = useState<Inquiry[]>([]);
+  const { user } = useAuth();
 
-  const addInquiry = (inquiry: Omit<Inquiry, 'id' | 'status'>) => {
-    const newInquiry = { ...inquiry, id: `inq-${Date.now()}`, status: 'Pending' as const };
-    setInquiries(prev => [newInquiry, ...prev]);
+  useEffect(() => {
+    if (!user) {
+      setInquiries([]);
+      return;
+    };
+
+    let q;
+    if (user.role === 'admin') {
+        q = query(collection(db, 'inquiries'), orderBy('createdAt', 'desc'));
+    } else if (user.role === 'buyer') {
+        q = query(collection(db, 'inquiries'), where('buyerId', '==', user.id), orderBy('createdAt', 'desc'));
+    } else { // farmer
+        q = query(collection(db, 'inquiries'), where('items', 'array-contains-any', [{farmerId: user.id}]), orderBy('createdAt', 'desc'));
+    }
+
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      const inquiriesData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Inquiry));
+      
+      // The array-contains-any query for farmers is tricky in firestore, so we double-filter on the client.
+      if (user.role === 'farmer') {
+        setInquiries(inquiriesData.filter(inq => inq.items.some(item => item.farmerId === user.id)));
+      } else {
+        setInquiries(inquiriesData);
+      }
+    });
+
+    return () => unsubscribe();
+  }, [user]);
+
+  const addInquiry = async (inquiry: Omit<Inquiry, 'id' | 'status' | 'createdAt'>) => {
+    await addDoc(collection(db, 'inquiries'), {
+        ...inquiry,
+        status: 'Pending',
+        createdAt: new Date(),
+    });
   };
 
-  const updateInquiryStatus = (inquiryId: string, status: 'Accepted' | 'Rejected' | 'Paid', reason?: string) => {
-    setInquiries(prev =>
-      prev.map(inq =>
-        inq.id === inquiryId
-          ? {
-              ...inq,
-              status,
-              rejectionReason: status === 'Rejected' ? reason : undefined,
-            }
-          : inq
-      )
-    );
+  const updateInquiryStatus = async (inquiryId: string, status: 'Accepted' | 'Rejected' | 'Paid', reason?: string) => {
+    const inquiryRef = doc(db, 'inquiries', inquiryId);
+    await updateDoc(inquiryRef, {
+        status,
+        rejectionReason: status === 'Rejected' ? reason : null,
+    });
 
     if (status === 'Paid') {
       const inquiry = inquiries.find(inq => inq.id === inquiryId);
       if (inquiry) {
-        inquiry.items.forEach(item => {
-          updateProduce(item.produceId, { status: 'Sold' });
-        });
+        for (const item of inquiry.items) {
+          await updateProduce(item.produceId, { status: 'Sold' });
+        }
       }
     }
   };
@@ -75,12 +104,4 @@ export const InquiryProvider = ({ children }: { children: ReactNode }) => {
       {children}
     </InquiryContext.Provider>
   );
-};
-
-export const useInquiries = () => {
-  const context = useContext(InquiryContext);
-  if (context === undefined) {
-    throw new Error('useInquiries must be used within an InquiryProvider');
-  }
-  return context;
 };

@@ -1,7 +1,10 @@
+
 'use client';
 
-import React, { createContext, useState, useContext, ReactNode } from 'react';
-import { PlaceHolderImages } from '@/lib/placeholder-images';
+import React, { createContext, useState, useContext, ReactNode, useEffect } from 'react';
+import { collection, addDoc, updateDoc, deleteDoc, onSnapshot, doc, query, serverTimestamp } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
+import { useAuth } from '@/hooks/use-auth';
 
 export interface Produce {
   id: string;
@@ -14,70 +17,45 @@ export interface Produce {
   photoHint: string;
   status: 'Available' | 'Reserved' | 'Sold';
   isOrganic?: boolean;
+  createdAt: any;
 }
 
 interface ProduceContextType {
   produceListings: Produce[];
-  addProduce: (produce: Omit<Produce, 'id'>) => void;
-  updateProduce: (id: string, updates: Partial<Omit<Produce, 'id'>>) => void;
-  deleteProduce: (id: string) => void;
+  addProduce: (produce: Omit<Produce, 'id' | 'createdAt'>) => Promise<void>;
+  updateProduce: (id: string, updates: Partial<Omit<Produce, 'id' | 'createdAt'>>) => Promise<void>;
+  deleteProduce: (id: string) => Promise<void>;
 }
 
 export const ProduceContext = createContext<ProduceContextType | undefined>(undefined);
 
-const initialProduce: Produce[] = [
-    {
-        id: 'prod-1',
-        farmerId: 'farmer-1',
-        farmerName: 'Ramesh Kumar',
-        cropName: 'Tomatoes',
-        quantity: '50 kg',
-        price: 'Rs. 25/kg',
-        photoUrl: PlaceHolderImages.find(p => p.id === 'produce-1')?.imageUrl || '',
-        photoHint: PlaceHolderImages.find(p => p.id === 'produce-1')?.imageHint || 'tomatoes',
-        status: 'Available',
-        isOrganic: true,
-    },
-    {
-        id: 'prod-2',
-        farmerId: 'farmer-2',
-        farmerName: 'Sita Devi',
-        cropName: 'Corn',
-        quantity: '100 cobs',
-        price: 'Rs. 10/cob',
-        photoUrl: PlaceHolderImages.find(p => p.id === 'produce-2')?.imageUrl || '',
-        photoHint: PlaceHolderImages.find(p => p.id === 'produce-2')?.imageHint || 'corn',
-        status: 'Available',
-        isOrganic: false,
-    },
-     {
-        id: 'prod-3',
-        farmerId: 'farmer-1',
-        farmerName: 'Ramesh Kumar',
-        cropName: 'Wheat',
-        quantity: '1 quintal',
-        price: 'Rs. 20/kg',
-        photoUrl: PlaceHolderImages.find(p => p.id === 'produce-3')?.imageUrl || '',
-        photoHint: PlaceHolderImages.find(p => p.id === 'produce-3')?.imageHint || 'wheat',
-        status: 'Sold',
-        isOrganic: false,
-    },
-];
-
 export const ProduceProvider = ({ children }: { children: ReactNode }) => {
-  const [produceListings, setProduceListings] = useState<Produce[]>(initialProduce);
+  const [produceListings, setProduceListings] = useState<Produce[]>([]);
+  const { user } = useAuth();
 
-  const addProduce = (produce: Omit<Produce, 'id'>) => {
-    const newProduce = { ...produce, id: `prod-${Date.now()}` };
-    setProduceListings(prev => [newProduce, ...prev]);
+  useEffect(() => {
+    const q = query(collection(db, 'produce'));
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      const listingsData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Produce));
+      setProduceListings(listingsData);
+    });
+    return () => unsubscribe();
+  }, []);
+
+  const addProduce = async (produce: Omit<Produce, 'id' | 'createdAt'>) => {
+    await addDoc(collection(db, 'produce'), {
+      ...produce,
+      createdAt: serverTimestamp(),
+    });
   };
   
-  const updateProduce = (id: string, updates: Partial<Omit<Produce, 'id'>>) => {
-      setProduceListings(prev => prev.map(p => p.id === id ? {...p, ...updates} : p));
+  const updateProduce = async (id: string, updates: Partial<Omit<Produce, 'id' | 'createdAt'>>) => {
+    const produceDocRef = doc(db, 'produce', id);
+    await updateDoc(produceDocRef, updates);
   }
   
-  const deleteProduce = (id: string) => {
-      setProduceListings(prev => prev.filter(p => p.id !== id));
+  const deleteProduce = async (id: string) => {
+    await deleteDoc(doc(db, 'produce', id));
   }
 
   return (
@@ -87,10 +65,8 @@ export const ProduceProvider = ({ children }: { children: ReactNode }) => {
   );
 };
 
-export const useProduce = () => {
-  const context = useContext(ProduceContext);
-  if (context === undefined) {
-    throw new Error('useProduce must be used within a ProduceProvider');
-  }
-  return context;
-};
+// Export a static version of the update function for use in other contexts
+export const updateProduce = async (id: string, updates: Partial<Omit<Produce, 'id' | 'createdAt'>>) => {
+    const produceDocRef = doc(db, 'produce', id);
+    await updateDoc(produceDocRef, updates);
+}

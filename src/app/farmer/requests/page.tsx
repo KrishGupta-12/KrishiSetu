@@ -1,3 +1,4 @@
+
 'use client'
 
 import { useState } from 'react';
@@ -40,29 +41,25 @@ export default function IncomingRequestsPage() {
     const [selectedRejectReason, setSelectedRejectReason] = useState(rejectionReasons[0]);
     const [otherRejectReason, setOtherRejectReason] = useState("");
 
-    // This logic is simplified. In a real app, you'd check if any of the items in the inquiry belong to the current farmer.
     const farmerInquiries = inquiries.filter(inquiry => 
-        inquiry.items.some(item => {
-            // A real app would have a robust mapping of produce to farmer. Here we use name as a proxy.
-            return item.farmerName === user?.name;
-        })
+        inquiry.items.some(item => item.farmerId === user?.id)
     );
 
-    const handleAccept = (inquiryId: string) => {
-        updateInquiryStatus(inquiryId, 'Accepted');
+    const handleAccept = async (inquiryId: string) => {
+        await updateInquiryStatus(inquiryId, 'Accepted');
         toast({
             title: "Request Accepted",
             description: "The buyer has been notified to complete the payment."
         })
     }
 
-    const handleReject = (inquiryId: string) => {
+    const handleReject = async (inquiryId: string) => {
         const reason = selectedRejectReason === 'Other' ? otherRejectReason : selectedRejectReason;
         if (!reason) {
             toast({ variant: 'destructive', title: "Please provide a reason for rejection."});
             return;
         }
-        updateInquiryStatus(inquiryId, 'Rejected', reason);
+        await updateInquiryStatus(inquiryId, 'Rejected', reason);
         toast({
             variant: 'destructive',
             title: "Request Rejected",

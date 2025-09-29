@@ -1,3 +1,4 @@
+
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -75,7 +76,7 @@ export default function ProducePage() {
     },
   });
 
-  function onSubmit(values: z.infer<typeof produceSchema>) {
+  async function onSubmit(values: z.infer<typeof produceSchema>) {
     if (!user) return;
 
     const selectedCrop = availableCrops.find(c => c.name === values.cropName);
@@ -94,11 +95,11 @@ export default function ProducePage() {
     };
     
     if (editingId) {
-      updateProduce(editingId, produceData);
+      await updateProduce(editingId, produceData);
       toast({ title: 'Listing Updated', description: `${values.cropName} has been updated.` });
       setEditingId(null);
     } else {
-      addProduce(produceData);
+      await addProduce(produceData);
       toast({ title: 'Listing Added', description: `${values.cropName} has been added.` });
     }
     
@@ -118,8 +119,8 @@ export default function ProducePage() {
     form.reset();
   }
 
-  const handleDelete = (id: string) => {
-    deleteProduce(id);
+  const handleDelete = async (id: string) => {
+    await deleteProduce(id);
     toast({ variant: 'destructive', title: 'Listing Removed', description: 'The produce listing has been removed.' });
   }
 
