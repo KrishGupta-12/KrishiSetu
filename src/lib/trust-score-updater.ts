@@ -1,3 +1,4 @@
+
 'use server';
 
 import { db } from '@/lib/firebase';
@@ -21,6 +22,17 @@ export async function updateTrustScore(farmerId: string) {
     if (!farmerId) return;
 
     try {
+        // Fetch all data outside of the transaction
+        const reviewsQuery = query(collection(db, 'reviews'), where('farmerId', '==', farmerId));
+        const ordersQuery = query(collection(db, 'orders'), where('farmerId', '==', farmerId));
+        const disputesQuery = query(collection(db, 'disputes'), where('farmerId', '==', farmerId), where('resolution', '==', 'in_favor_of_buyer'));
+
+        const [reviewsSnap, ordersSnap, disputesSnap] = await Promise.all([
+            getDocs(reviewsQuery),
+            getDocs(ordersQuery),
+            getDocs(disputesQuery)
+        ]);
+
         await runTransaction(db, async (transaction) => {
             const trustScoreRef = doc(db, 'trustScores', farmerId);
             const trustScoreSnap = await transaction.get(trustScoreRef);
@@ -34,8 +46,6 @@ export async function updateTrustScore(farmerId: string) {
             const profileVerifiedScore = trustScoreSnap.data().profileVerified ? 20 : 0;
 
             // 2. Buyer Ratings Score
-            const reviewsQuery = query(collection(db, 'reviews'), where('farmerId', '==', farmerId));
-            const reviewsSnap = await getDocs(reviewsQuery);
             const reviews = reviewsSnap.docs.map(d => d.data() as Review);
             let buyerRatingsAvg = 0;
             if (reviews.length > 0) {
@@ -46,13 +56,8 @@ export async function updateTrustScore(farmerId: string) {
             const buyerRatingsScore = (buyerRatingsAvg / 5) * 20;
 
             // 3. Transaction Reliability Score
-            const ordersQuery = query(collection(db, 'orders'), where('farmerId', '==', farmerId));
-            const ordersSnap = await getDocs(ordersQuery);
             const orders = ordersSnap.docs.map(d => d.data() as Order);
             const completedOrders = orders.filter(o => o.status === 'delivered').length;
-
-            const disputesQuery = query(collection(db, 'disputes'), where('farmerId', '==', farmerId), where('resolution', '==', 'in_favor_of_buyer'));
-            const disputesSnap = await getDocs(disputesQuery);
             const lostDisputes = disputesSnap.size;
             
             let transactionReliability = 30; // Start with max

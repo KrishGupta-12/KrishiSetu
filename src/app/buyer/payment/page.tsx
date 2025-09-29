@@ -30,13 +30,19 @@ export default function PaymentPage() {
 
   useEffect(() => {
     if (!orderId || !order) {
-      toast({ variant: 'destructive', title: 'Invalid Order', description: 'The order ID is missing or invalid.' });
-      router.push('/buyer/my-orders');
+      // Allow some time for orders to load
+      setTimeout(() => {
+          if (!orders.find(o => o.id === orderId)) {
+             toast({ variant: 'destructive', title: 'Invalid Order', description: 'The order ID is missing or invalid.' });
+             router.push('/buyer/my-orders');
+          }
+      }, 2000);
     } else if (order?.status !== 'confirmed') {
       toast({ variant: 'destructive', title: 'Invalid Action', description: 'This order is not awaiting payment.' });
       router.push('/buyer/my-orders');
     }
-  }, [orderId, order, router, toast]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [orderId, order, router]);
 
   const handlePayment = async () => {
     setIsLoading(true);
@@ -49,19 +55,18 @@ export default function PaymentPage() {
       
       try {
         await runTransaction(db, async (transaction) => {
-          // 1. Array of all produce document references to read
+          // 1. Create an array of all produce document references to read.
           const produceRefs = order.crops.map(item => doc(db, 'produce', item.produceId));
           
-          // 2. Execute all reads first
+          // 2. Execute all reads first using Promise.all().
           const produceDocs = await Promise.all(
             produceRefs.map(ref => transaction.get(ref))
           );
 
-          // 3. Now, perform all writes
+          // 3. Now, perform all validations and prepare writes.
           for (let i = 0; i < produceDocs.length; i++) {
             const produceDoc = produceDocs[i];
             const item = order.crops[i];
-            const produceRef = produceRefs[i];
 
             if (!produceDoc.exists()) {
               throw new Error(`Produce item ${item.produceId} not found.`);
@@ -71,9 +76,18 @@ export default function PaymentPage() {
             const newQuantity = currentQuantity - item.quantity;
 
             if (newQuantity < 0) {
-              throw new Error(`Not enough stock for ${item.cropName}.`);
+              throw new Error(`Not enough stock for ${item.cropName}. Only ${currentQuantity}kg available.`);
             }
-            
+          }
+
+          // 4. If all validations pass, perform all writes.
+          for (let i = 0; i < produceDocs.length; i++) {
+            const produceDoc = produceDocs[i];
+            const item = order.crops[i];
+            const produceRef = produceRefs[i];
+            const currentQuantity = produceDoc.data().quantity;
+            const newQuantity = currentQuantity - item.quantity;
+
             if (newQuantity > 0) {
               transaction.update(produceRef, { quantity: newQuantity });
             } else {
@@ -81,11 +95,11 @@ export default function PaymentPage() {
             }
           }
 
-          // 4. Finally, update the order status
+          // 5. Finally, update the order status.
           transaction.update(orderRef, { status: 'delivered', transactionId });
         });
 
-        // 5. Trigger trust score update for the farmer (after transaction succeeds)
+        // 6. Trigger trust score update for the farmer (after transaction succeeds).
         await updateTrustScore(order.farmerId);
 
         setIsLoading(false);
@@ -110,6 +124,7 @@ export default function PaymentPage() {
     return (
         <div className="flex items-center justify-center h-full">
             <Loader2 className="h-8 w-8 animate-spin" />
+            <p className="ml-4">Loading order details...</p>
         </div>
     )
   }
