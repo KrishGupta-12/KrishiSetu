@@ -12,6 +12,7 @@ import {
   AlertTriangle,
   MailWarning,
   XCircle,
+  Bot,
 } from 'lucide-react';
 import { RouteGuard } from '@/components/route-guard';
 import { MainNav, NavItem } from '@/components/main-nav';
@@ -100,6 +101,15 @@ export default function FarmerLayout({
     );
   };
 
+  const ChatbotWidget = () => (
+    <div className="fixed bottom-6 right-6 z-50">
+        <Button size="icon" className="rounded-full h-14 w-14 bg-primary hover:bg-primary/90 shadow-lg">
+            <Bot className="h-7 w-7" />
+            <span className="sr-only">Open Chatbot</span>
+        </Button>
+    </div>
+  )
+
   return (
     <RouteGuard allowedRoles={['farmer']}>
       <div className="grid min-h-screen w-full md:grid-cols-[220px_1fr] lg:grid-cols-[280px_1fr]">
@@ -148,6 +158,7 @@ export default function FarmerLayout({
           <main className="flex flex-1 flex-col gap-4 p-4 lg:gap-6 lg:p-6 bg-background">
              {needsAttention ? <UnverifiedCover /> : children}
           </main>
+          {!needsAttention && <ChatbotWidget />}
         </div>
       </div>
     </RouteGuard>
