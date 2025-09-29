@@ -60,9 +60,6 @@ interface Verification {
     aadhaarNumber: string;
     farmLocation: string;
     farmSize: string;
-    farmerPhotoURL: string;
-    farmPhotoURL: string;
-    farmerGovIdPhotoURL: string;
     adminComments?: string;
 }
 
@@ -202,7 +199,7 @@ export default function AdminVerificationsPage() {
       </Card>
       
       <Dialog open={!!selectedVerification} onOpenChange={(open) => !open && setSelectedVerification(null)}>
-        <DialogContent className="max-w-3xl">
+        <DialogContent className="max-w-xl">
           <DialogHeader>
             <DialogTitle>Verification Details for {selectedVerification?.farmerName}</DialogTitle>
             <DialogDescription>
@@ -210,32 +207,16 @@ export default function AdminVerificationsPage() {
             </DialogDescription>
           </DialogHeader>
           {selectedVerification ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-h-[70vh] overflow-y-auto p-1">
-                <div className="space-y-4">
-                    <h3 className="font-semibold">Personal Details</h3>
-                    <p><strong>Full Name:</strong> {selectedVerification.farmerName}</p>
-                    <p><strong>Digital ID:</strong> {selectedVerification.farmerId}</p>
-                    <p><strong>Aadhaar:</strong> {selectedVerification.aadhaarNumber}</p>
-                    
-                    <h3 className="font-semibold mt-4">Farm Details</h3>
-                    <p><strong>Location:</strong> {selectedVerification.farmLocation}</p>
-                    <p><strong>Farm Size:</strong> {selectedVerification.farmSize}</p>
-                </div>
-                 <div className="space-y-4">
-                    <h3 className="font-semibold">Submitted Documents</h3>
-                    <div>
-                        <p className="font-medium">Farmer's Photo</p>
-                        <Image src={selectedVerification.farmerPhotoURL} alt="Farmer" width={150} height={150} className="rounded-lg mt-1 border" />
-                    </div>
-                     <div>
-                        <p className="font-medium">Government ID</p>
-                        <Image src={selectedVerification.farmerGovIdPhotoURL} alt="ID Card" width={250} height={150} className="rounded-lg mt-1 border" />
-                    </div>
-                     <div>
-                        <p className="font-medium">Farm Photo</p>
-                        <Image src={selectedVerification.farmPhotoURL} alt="Farm" width={250} height={150} className="rounded-lg border object-cover" />
-                    </div>
-                 </div>
+            <div className="space-y-4 max-h-[70vh] overflow-y-auto p-1">
+                <h3 className="font-semibold">Personal Details</h3>
+                <p><strong>Full Name:</strong> {selectedVerification.farmerName}</p>
+                <p><strong>Digital ID:</strong> {selectedVerification.farmerId}</p>
+                <p><strong>Aadhaar:</strong> {selectedVerification.aadhaarNumber}</p>
+                
+                <h3 className="font-semibold mt-4">Farm Details</h3>
+                <p><strong>Location:</strong> {selectedVerification.farmLocation}</p>
+                <p><strong>Farm Size:</strong> {selectedVerification.farmSize}</p>
+                 
                  {selectedVerification.adminComments && (
                     <div className="md:col-span-2 bg-yellow-50 border-l-4 border-yellow-400 text-yellow-800 p-4">
                         <p><strong>Reason for '{selectedVerification.status}' status:</strong> {selectedVerification.adminComments}</p>
