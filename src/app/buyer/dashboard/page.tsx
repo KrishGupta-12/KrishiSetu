@@ -70,7 +70,8 @@ const cartItemSchema = z.object({
   farmerId: z.string(),
   farmerName: z.string(),
   unitPrice: z.number(),
-  maxQuantity: z.number(),
+  unitSize: z.number(),
+  maxQuantity: z.number(), // max number of units
   requestedQuantity: z.number().min(1, "Quantity must be at least 1"),
 });
 
@@ -94,6 +95,7 @@ interface CartItem {
     farmerId: string;
     farmerName: string;
     unitPrice: number;
+    unitSize: number;
     maxQuantity: number;
     requestedQuantity: number;
     photoURL: string;
@@ -164,25 +166,24 @@ export default function BuyerDashboard() {
         let newCart = [...currentCart];
 
         if (existingItemIndex > -1) {
-            // Update quantity of existing item
             const newQuantity = newCart[existingItemIndex].requestedQuantity + quantity;
              if (newQuantity > produce.quantity) {
                 toast({
                     variant: 'destructive',
                     title: 'Not enough stock',
-                    description: `Cannot add more than the available ${produce.quantity}kg.`,
+                    description: `Cannot add more than the available ${produce.quantity} units.`,
                 });
-                return newCart; // Return original cart
+                return newCart;
             }
             newCart[existingItemIndex].requestedQuantity = newQuantity;
         } else {
-            // Add new item to cart
             newCart.push({
                 produceId: produce.id,
                 cropName: produce.cropName,
                 farmerId: produce.farmerId,
                 farmerName: produce.farmerName,
                 unitPrice: produce.unitPrice,
+                unitSize: produce.unitSize,
                 maxQuantity: produce.quantity,
                 requestedQuantity: quantity,
                 photoURL: produce.photoURL,
@@ -191,10 +192,9 @@ export default function BuyerDashboard() {
 
         toast({
             title: 'Added to Cart',
-            description: `${quantity}kg of ${produce.cropName} has been added.`,
+            description: `${quantity} unit(s) of ${produce.cropName} has been added.`,
         });
 
-        // Reset quantity selector for this item
         setItemQuantities(prev => ({...prev, [produce.id]: 1}));
 
         return newCart;
@@ -247,10 +247,11 @@ export default function BuyerDashboard() {
         }
         ordersByFarmer[item.farmerId].crops.push({
             cropName: item.cropName,
-            quantity: item.requestedQuantity,
-            unitPrice: item.unitPrice,
+            quantity: item.requestedQuantity, // Number of units
+            unitPrice: item.unitPrice, // Price per unit
             total: item.requestedQuantity * item.unitPrice,
             produceId: item.produceId,
+            unitSize: item.unitSize,
         });
     });
 
@@ -322,8 +323,9 @@ export default function BuyerDashboard() {
   const getPriceDifference = (price: number, cropName: string) => {
     const marketPriceInfo = marketData.prices?.find((p: any) => p.commodity === cropName);
     if (!marketPriceInfo) return null;
-    const marketPrice = marketPriceInfo.modal_price;
-    const diff = ((price - marketPrice) / marketPrice) * 100;
+    const marketPrice = marketPriceInfo.modal_price; // This is per kg from the flow
+    const unitPricePerKg = price / 5; // Assuming 5kg units
+    const diff = ((unitPricePerKg - marketPrice) / marketPrice) * 100;
     return diff.toFixed(0);
   };
   
@@ -357,7 +359,7 @@ export default function BuyerDashboard() {
                                 <div>
                                     <p className="font-semibold">{item.cropName}</p>
                                     <p className="text-sm text-muted-foreground">
-                                        Price: Rs. {item.unitPrice}/kg
+                                        Price: Rs. {item.unitPrice}/{item.unitSize}kg
                                     </p>
                                     <div className="flex items-center gap-2 mt-2">
                                         <Button type="button" variant="outline" size="icon" className="h-7 w-7"
@@ -374,7 +376,7 @@ export default function BuyerDashboard() {
                                             onClick={() => updateCartItemQuantity(item.produceId, item.requestedQuantity + 1)}>
                                             <PlusCircle className="h-4 w-4" />
                                         </Button>
-                                        <span className="text-sm text-muted-foreground">kg</span>
+                                        <span className="text-sm text-muted-foreground">unit(s)</span>
                                     </div>
                                 </div>
                             </div>
@@ -513,9 +515,9 @@ export default function BuyerDashboard() {
                 
                 <div className="mt-2 flex justify-between items-baseline">
                   <div>
-                    <p className="text-lg font-semibold text-primary">Rs. {produce.unitPrice}/kg</p>
+                    <p className="text-lg font-semibold text-primary">Rs. {produce.unitPrice} / {produce.unitDescription}</p>
                      {marketPriceDiff && !loadingMarketData && <p className={`text-xs ${parseFloat(marketPriceDiff) > 0 ? 'text-red-500' : 'text-green-600'}`}>
-                        {parseFloat(marketPriceDiff) > 0 ? `+${marketPriceDiff}` : marketPriceDiff}% vs market
+                        {parseFloat(marketPriceDiff) > 0 ? `+${marketPriceDiff}` : marketPriceDiff}% vs market avg/kg
                      </p>}
                   </div>
                   <div className="flex items-center gap-1 text-sm text-muted-foreground">
@@ -525,7 +527,7 @@ export default function BuyerDashboard() {
                     {forecast === 'stable' && <span className="font-bold">-</span>}
                   </div>
                 </div>
-                 <p className="text-sm text-muted-foreground pt-1">{produce.quantity}kg available</p>
+                 <p className="text-sm text-muted-foreground pt-1">{produce.quantity} units available</p>
               </CardContent>
               <CardFooter className="p-4 pt-0 flex-col items-stretch gap-2">
                  <div className="flex items-center gap-2">

@@ -48,8 +48,9 @@ import {
 
 const produceSchema = z.object({
   cropName: z.string().min(1, 'Please select a crop.'),
-  quantity: z.coerce.number().min(1, 'Quantity must be at least 1.'),
+  quantity: z.coerce.number().min(1, 'Number of units must be at least 1.'),
   unitPrice: z.coerce.number().min(1, 'Price must be greater than 0.'),
+  unitSize: z.string().min(1, 'Please select a unit size.'),
   location: z.string().min(2, 'Location is required'),
   expiryDate: z.string().optional(),
 });
@@ -60,6 +61,13 @@ const availableCrops = [
   { name: 'Wheat', imageId: 'produce-3' },
   { name: 'Onions', imageId: 'produce-1' },
   { name: 'Sugarcane', imageId: 'produce-2' },
+];
+
+const availableUnitSizes = [
+  { value: "5", label: "5 kg Bag" },
+  { value: "10", label: "10 kg Bag" },
+  { value: "25", label: "25 kg Bag" },
+  { value: "50", label: "50 kg Quintal" },
 ];
 
 export default function ProducePage() {
@@ -74,6 +82,7 @@ export default function ProducePage() {
       cropName: '',
       quantity: 0,
       unitPrice: 0,
+      unitSize: '',
       location: '',
       expiryDate: '',
     },
@@ -84,11 +93,15 @@ export default function ProducePage() {
 
     const selectedCrop = availableCrops.find(c => c.name === values.cropName);
     const photo = PlaceHolderImages.find(p => p.id === selectedCrop?.imageId);
+    const selectedUnit = availableUnitSizes.find(u => u.value === values.unitSize);
+
 
     const produceData = {
         cropName: values.cropName,
         quantity: values.quantity,
         unitPrice: values.unitPrice,
+        unitSize: parseInt(values.unitSize),
+        unitDescription: selectedUnit?.label || `${values.unitSize}kg`,
         location: values.location,
         expiryDate: values.expiryDate,
         photoURL: photo?.imageUrl || 'https://picsum.photos/seed/placeholder/400/300',
@@ -108,6 +121,7 @@ export default function ProducePage() {
       cropName: '',
       quantity: 0,
       unitPrice: 0,
+      unitSize: '',
       location: '',
       expiryDate: '',
     });
@@ -119,6 +133,7 @@ export default function ProducePage() {
         cropName: listing.cropName,
         quantity: listing.quantity,
         unitPrice: listing.unitPrice,
+        unitSize: String(listing.unitSize),
         location: listing.location,
         expiryDate: listing.expiryDate || '',
     });
@@ -130,6 +145,7 @@ export default function ProducePage() {
       cropName: '',
       quantity: 0,
       unitPrice: 0,
+      unitSize: '',
       location: '',
       expiryDate: '',
     });
@@ -184,27 +200,51 @@ export default function ProducePage() {
                       </FormItem>
                     )}
                   />
-                  <FormField
-                    control={form.control}
-                    name="quantity"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Quantity (in kg)</FormLabel>
-                        <FormControl>
-                          <Input type="number" placeholder="e.g., 50" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+                  <div className="grid grid-cols-2 gap-4">
+                     <FormField
+                        control={form.control}
+                        name="unitSize"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Unit Size</FormLabel>
+                            <Select onValueChange={field.onChange} value={field.value}>
+                              <FormControl>
+                                <SelectTrigger>
+                                  <SelectValue placeholder="e.g., 5 kg" />
+                                </SelectTrigger>
+                              </FormControl>
+                              <SelectContent>
+                                {availableUnitSizes.map(size => (
+                                  <SelectItem key={size.value} value={size.value}>{size.label}</SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={form.control}
+                        name="quantity"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Number of Units</FormLabel>
+                            <FormControl>
+                              <Input type="number" placeholder="e.g., 10" {...field} />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                  </div>
                   <FormField
                     control={form.control}
                     name="unitPrice"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Unit Price (Rs. per kg)</FormLabel>
+                        <FormLabel>Price (per Unit)</FormLabel>
                         <FormControl>
-                          <Input type="number" placeholder="e.g., 25" {...field} />
+                          <Input type="number" placeholder="e.g., 250" {...field} />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -255,8 +295,8 @@ export default function ProducePage() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>Crop</TableHead>
-                    <TableHead>Quantity</TableHead>
-                    <TableHead>Price</TableHead>
+                    <TableHead>Units Available</TableHead>
+                    <TableHead>Price per Unit</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
@@ -269,8 +309,8 @@ export default function ProducePage() {
                            <Image src={listing.photoURL} alt={listing.cropName} width={40} height={40} className="rounded-md" />
                            <div>{listing.cropName}</div>
                         </TableCell>
-                        <TableCell>{listing.quantity} kg</TableCell>
-                        <TableCell>Rs. {listing.unitPrice}/kg</TableCell>
+                        <TableCell>{listing.quantity}</TableCell>
+                        <TableCell>Rs. {listing.unitPrice} / {listing.unitSize}kg</TableCell>
                         <TableCell>
                            <Badge variant={
                              listing.status === 'available' ? 'outline' : 

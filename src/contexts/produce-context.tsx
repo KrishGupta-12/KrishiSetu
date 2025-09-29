@@ -11,8 +11,10 @@ export interface Produce {
   farmerId: string; // farmer's digital id
   farmerAuthUid: string; // farmer's auth uid
   cropName: string;
-  quantity: number;
-  unitPrice: number;
+  quantity: number; // Represents the number of units
+  unitSize: number; // e.g., 5 (for 5kg)
+  unitDescription: string; // e.g., "kg"
+  unitPrice: number; // Price per unit
   status: 'available' | 'sold' | 'reserved';
   photoURL: string;
   location: string;
@@ -69,7 +71,6 @@ export const ProduceProvider = ({ children }: { children: ReactNode }) => {
   
   const updateProduce = async (id: string, updates: Partial<Omit<Produce, 'id' | 'listedAt' | 'farmerId' | 'farmerName' | 'farmerTrustScore' | 'farmerAuthUid'>>, authUid: string) => {
     const produceDocRef = doc(db, 'produce', id);
-    // Include farmerAuthUid in updates to pass security rules if it's not already there
     const updateData = { ...updates, farmerAuthUid: authUid };
     await updateDoc(produceDocRef, updateData);
   }

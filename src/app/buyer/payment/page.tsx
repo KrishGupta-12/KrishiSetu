@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -55,15 +56,12 @@ export default function PaymentPage() {
       
       try {
         await runTransaction(db, async (transaction) => {
-          // 1. Create an array of all produce document references to read.
           const produceRefs = order.crops.map(item => doc(db, 'produce', item.produceId));
           
-          // 2. Execute all reads first using Promise.all().
           const produceDocs = await Promise.all(
             produceRefs.map(ref => transaction.get(ref))
           );
 
-          // 3. Now, perform all validations and prepare writes.
           for (let i = 0; i < produceDocs.length; i++) {
             const produceDoc = produceDocs[i];
             const item = order.crops[i];
@@ -76,11 +74,10 @@ export default function PaymentPage() {
             const newQuantity = currentQuantity - item.quantity;
 
             if (newQuantity < 0) {
-              throw new Error(`Not enough stock for ${item.cropName}. Only ${currentQuantity}kg available.`);
+              throw new Error(`Not enough stock for ${item.cropName}. Only ${currentQuantity} units available.`);
             }
           }
 
-          // 4. If all validations pass, perform all writes.
           for (let i = 0; i < produceDocs.length; i++) {
             const produceDoc = produceDocs[i];
             const item = order.crops[i];
@@ -95,11 +92,9 @@ export default function PaymentPage() {
             }
           }
 
-          // 5. Finally, update the order status.
           transaction.update(orderRef, { status: 'delivered', transactionId });
         });
 
-        // 6. Trigger trust score update for the farmer (after transaction succeeds).
         await updateTrustScore(order.farmerId);
 
         setIsLoading(false);
@@ -156,7 +151,7 @@ export default function PaymentPage() {
              <h3 className="font-semibold">Items</h3>
              {order.crops.map(item => (
                  <div key={item.produceId} className="flex justify-between items-center text-sm">
-                    <span>{item.cropName} ({item.quantity}kg x Rs. {item.unitPrice.toFixed(2)})</span>
+                    <span>{item.cropName} ({item.quantity} x {item.unitSize}kg unit @ Rs. {item.unitPrice.toFixed(2)})</span>
                     <span>Rs. {item.total.toFixed(2)}</span>
                 </div>
             ))}

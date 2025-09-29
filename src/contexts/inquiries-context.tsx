@@ -9,10 +9,11 @@ import { updateDoc as updateProduceDoc } from 'firebase/firestore';
 
 export interface OrderCrop {
     cropName: string;
-    quantity: number;
-    unitPrice: number;
+    quantity: number; // Number of units
+    unitPrice: number; // Price per unit
     total: number;
-    produceId: string; // To know which produce doc to update
+    produceId: string;
+    unitSize: number;
 }
 
 export interface Order {
