@@ -15,9 +15,66 @@ const teamMembers = [
     linkedin: "https://www.linkedin.com/in/example",
     email: "mailto:contact@krishisetu.com"
   },
+  {
+    name: "Priya Singh",
+    role: "Lead AI Engineer",
+    department: "Technology",
+    bio: "Priya architects our advanced AI models, from crop diagnosis to market trend predictions, turning complex data into actionable insights for farmers.",
+    avatarId: "avatar-buyer",
+    initials: "PS",
+    linkedin: "https://www.linkedin.com/in/example",
+    email: "mailto:contact@krishisetu.com"
+  },
+  {
+    name: "Rahul Desai",
+    role: "Head of Operations",
+    department: "Operations",
+    bio: "Rahul ensures the seamless functioning of our marketplace and farmer outreach programs, connecting rural communities with our digital platform.",
+    avatarId: "avatar-farmer-2",
+    initials: "RD",
+    linkedin: "https://www.linkedin.com/in/example",
+    email: "mailto:contact@krishisetu.com"
+  },
+   {
+    name: "Sunita Sharma",
+    role: "Frontend Developer",
+    department: "Technology",
+    bio: "Sunita crafts the user-friendly interfaces that make KrishiSetu accessible and intuitive for every user, from farmers to institutional buyers.",
+    avatarId: "avatar-farmer",
+    initials: "SS",
+    linkedin: "https://www.linkedin.com/in/example",
+    email: "mailto:contact@krishisetu.com"
+  },
 ];
 
 export default function TeamPage() {
+    
+  const renderMemberCard = (member: typeof teamMembers[0]) => {
+     const memberImage = PlaceHolderImages.find(p => p.id === member.avatarId);
+     return (
+        <Card key={member.name} className="max-w-sm w-full hover:shadow-xl transition-shadow duration-300">
+            <CardHeader className="items-center text-center">
+                <Avatar className="h-28 w-28 mb-4">
+                {memberImage ? <AvatarImage src={memberImage.imageUrl} alt={member.name} /> : null}
+                <AvatarFallback>{member.initials}</AvatarFallback>
+                </Avatar>
+                <CardTitle className="text-2xl">{member.name}</CardTitle>
+                <p className="text-base text-primary font-semibold">{member.role}</p>
+            </CardHeader>
+            <CardContent>
+                <p className="text-center text-muted-foreground mb-4 h-24">{member.bio}</p>
+                <div className="flex justify-center gap-4">
+                <Link href={member.linkedin} target="_blank">
+                    <Linkedin className="h-6 w-6 text-muted-foreground hover:text-primary transition-colors" />
+                </Link>
+                    <Link href={member.email}>
+                    <Mail className="h-6 w-6 text-muted-foreground hover:text-primary transition-colors" />
+                </Link>
+                </div>
+            </CardContent>
+        </Card>
+     )
+  }
     
   return (
     <div className="container mx-auto px-4 py-12">
@@ -28,42 +85,30 @@ export default function TeamPage() {
         </p>
       </div>
 
-      <div className="space-y-12">
+      <div className="space-y-16">
         <div>
-            <h2 className="text-2xl font-bold text-center mb-8">Founders & Leadership</h2>
+            <h2 className="text-3xl font-bold text-center mb-8 border-b pb-4">Founders & Leadership</h2>
             <div className="flex justify-center">
-                {teamMembers.filter(m => m.department === 'Leadership').map((member) => {
-                 const memberImage = PlaceHolderImages.find(p => p.id === member.avatarId);
-                 return (
-                  <Card key={member.name} className="max-w-sm w-full hover:shadow-xl transition-shadow duration-300">
-                    <CardHeader className="items-center text-center">
-                      <Avatar className="h-28 w-28 mb-4">
-                        {memberImage && <AvatarImage src={memberImage.imageUrl} alt={member.name} />}
-                        <AvatarFallback>{member.initials}</AvatarFallback>
-                      </Avatar>
-                      <CardTitle className="text-2xl">{member.name}</CardTitle>
-                      <p className="text-base text-primary font-semibold">{member.role}</p>
-                    </CardHeader>
-                    <CardContent>
-                      <p className="text-center text-muted-foreground mb-4">{member.bio}</p>
-                      <div className="flex justify-center gap-4">
-                        <Link href={member.linkedin} target="_blank">
-                            <Linkedin className="h-6 w-6 text-muted-foreground hover:text-primary transition-colors" />
-                        </Link>
-                         <Link href={member.email}>
-                            <Mail className="h-6 w-6 text-muted-foreground hover:text-primary transition-colors" />
-                        </Link>
-                      </div>
-                    </CardContent>
-                  </Card>
-                 )
-                })}
+                {teamMembers.filter(m => m.department === 'Leadership').map(renderMemberCard)}
             </div>
         </div>
 
-         {/* Placeholder for future team sections */}
+        <div>
+            <h2 className="text-3xl font-bold text-center mb-8 border-b pb-4">Technology & AI</h2>
+            <div className="flex flex-wrap justify-center gap-8">
+                {teamMembers.filter(m => m.department === 'Technology').map(renderMemberCard)}
+            </div>
+        </div>
+        
+        <div>
+            <h2 className="text-3xl font-bold text-center mb-8 border-b pb-4">Operations & Outreach</h2>
+            <div className="flex flex-wrap justify-center gap-8">
+                {teamMembers.filter(m => m.department === 'Operations').map(renderMemberCard)}
+            </div>
+        </div>
+
          <div className="text-center text-muted-foreground italic">
-            <p>More team members from Tech, Operations, and Advisory are coming soon...</p>
+            <p>Advisory & Partnership team members coming soon...</p>
          </div>
 
       </div>
