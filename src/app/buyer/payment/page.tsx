@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -8,6 +9,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { Loader2, CheckCircle, ShieldCheck } from 'lucide-react';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 export default function PaymentPage() {
   const router = useRouter();
@@ -22,22 +24,32 @@ export default function PaymentPage() {
     return inquiries.find(inq => inq.id === orderId);
   }, [inquiries, orderId]);
 
-  const totalAmount = useMemo(() => {
-    if (!inquiry) return 0;
-    const itemsTotal = inquiry.items.reduce((acc, item) => {
+  const paymentBreakdown = useMemo(() => {
+    if (!inquiry) return null;
+
+    const subtotal = inquiry.items.reduce((acc, item) => {
         const price = parseFloat(item.price.replace(/Rs.\s?/, '').split('/')[0]);
         return acc + (price * item.requestedQuantity);
     }, 0);
-    const deliveryCharge = inquiry.deliveryMethod === 'delivery' ? 150 : 0;
-    return itemsTotal + deliveryCharge;
+    const deliveryCharges = inquiry.deliveryMethod === 'delivery' ? 150 : 0;
+    const platformFee = subtotal * 0.02; // 2% platform fee
+    const taxes = (subtotal + platformFee) * 0.05; // 5% GST on subtotal + fee
+    const totalPayable = subtotal + deliveryCharges + platformFee + taxes;
+    
+    return {
+        subtotal,
+        deliveryCharges,
+        platformFee,
+        taxes,
+        totalPayable
+    };
   }, [inquiry]);
 
   useEffect(() => {
     if (!orderId || !inquiry) {
       toast({ variant: 'destructive', title: 'Invalid Order', description: 'The order ID is missing or invalid.' });
       router.push('/buyer/my-orders');
-    }
-    if (inquiry?.status !== 'Accepted') {
+    } else if (inquiry?.status !== 'Accepted') {
       toast({ variant: 'destructive', title: 'Invalid Action', description: 'This order is not awaiting payment.' });
       router.push('/buyer/my-orders');
     }
@@ -62,7 +74,7 @@ export default function PaymentPage() {
     }
   };
 
-  if (!inquiry) {
+  if (!inquiry || !paymentBreakdown) {
     return (
         <div className="flex items-center justify-center h-full">
             <Loader2 className="h-8 w-8 animate-spin" />
@@ -82,41 +94,57 @@ export default function PaymentPage() {
 
   return (
     <div className="flex items-center justify-center">
-      <Card className="w-full max-w-lg">
+      <Card className="w-full max-w-2xl">
         <CardHeader>
           <CardTitle>Complete Your Payment</CardTitle>
           <CardDescription>Review your order and finalize the payment.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="flex justify-between items-center">
+          <div className="flex justify-between items-center text-sm">
             <span className="text-muted-foreground">Order ID</span>
-            <span className="font-mono text-sm">{orderId}</span>
+            <span className="font-mono">{orderId}</span>
           </div>
           <Separator />
           <div className="space-y-2">
-            {inquiry.items.map(item => (
+             <h3 className="font-semibold">Items</h3>
+             {inquiry.items.map(item => (
                  <div key={item.produceId} className="flex justify-between items-center text-sm">
-                    <span>{item.cropName} (x{item.requestedQuantity})</span>
+                    <span>{item.cropName} ({item.requestedQuantity} x Rs. {parseFloat(item.price.replace(/Rs.\s?/, '').split('/')[0]).toFixed(2)})</span>
                     <span>Rs. {(parseFloat(item.price.replace(/Rs.\s?/, '').split('/')[0]) * item.requestedQuantity).toFixed(2)}</span>
                 </div>
             ))}
-             {inquiry.deliveryMethod === 'delivery' && (
-                 <div className="flex justify-between items-center text-sm">
-                    <span className="text-muted-foreground">Delivery Fee</span>
-                    <span>Rs. 150.00</span>
-                </div>
-            )}
           </div>
            <Separator />
-           <div className="flex justify-between items-center font-bold text-lg">
-                <span>Total Amount</span>
-                <span>Rs. {totalAmount.toFixed(2)}</span>
-           </div>
+           <h3 className="font-semibold">Payment Breakdown</h3>
+            <Table>
+                <TableBody>
+                    <TableRow>
+                        <TableCell className="text-muted-foreground">Subtotal (Crops)</TableCell>
+                        <TableCell className="text-right">Rs. {paymentBreakdown.subtotal.toFixed(2)}</TableCell>
+                    </TableRow>
+                     <TableRow>
+                        <TableCell className="text-muted-foreground">Delivery Charges</TableCell>
+                        <TableCell className="text-right">Rs. {paymentBreakdown.deliveryCharges.toFixed(2)}</TableCell>
+                    </TableRow>
+                     <TableRow>
+                        <TableCell className="text-muted-foreground">Platform Service Fee (2%)</TableCell>
+                        <TableCell className="text-right">Rs. {paymentBreakdown.platformFee.toFixed(2)}</TableCell>
+                    </TableRow>
+                    <TableRow>
+                        <TableCell className="text-muted-foreground">GST/Taxes (5%)</TableCell>
+                        <TableCell className="text-right">Rs. {paymentBreakdown.taxes.toFixed(2)}</TableCell>
+                    </TableRow>
+                    <TableRow className="font-bold text-base">
+                        <TableCell>Total Payable</TableCell>
+                        <TableCell className="text-right">Rs. {paymentBreakdown.totalPayable.toFixed(2)}</TableCell>
+                    </TableRow>
+                </TableBody>
+            </Table>
         </CardContent>
         <CardFooter className="flex flex-col gap-4">
           <Button onClick={handlePayment} disabled={isLoading} className="w-full">
             {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-            Pay Now - Rs. {totalAmount.toFixed(2)}
+            Pay Now - Rs. {paymentBreakdown.totalPayable.toFixed(2)}
           </Button>
           <div className="flex items-center justify-center gap-2 text-xs text-muted-foreground">
             <ShieldCheck className="h-4 w-4 text-green-600" />

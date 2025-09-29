@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState } from 'react';
@@ -46,6 +47,7 @@ export default function MyOrdersPage() {
       buyer: {
         name: inquiry.buyerName,
         id: inquiry.buyerId,
+        digitalId: user?.digitalId || 'N/A',
         contact: inquiry.phone,
         email: user?.email || '',
         address: inquiry.deliveryAddress || 'Self-pickup',
@@ -61,6 +63,7 @@ export default function MyOrdersPage() {
         id: item.produceId,
         crop: item.cropName,
         quantity: `${item.requestedQuantity} of ${item.quantity}`,
+        requestedQuantity: item.requestedQuantity,
         unitPrice: parseFloat(item.price.replace(/Rs.\s?/, '').split('/')[0]),
         total: parseFloat(item.price.replace(/Rs.\s?/, '').split('/')[0]) * item.requestedQuantity,
       })),
@@ -76,7 +79,9 @@ export default function MyOrdersPage() {
 
   const calculateTotalAmount = (order: Order) => {
     const subtotal = order.items.reduce((acc, item) => acc + item.total, 0);
-    return subtotal + order.deliveryCharges;
+    const platformFee = subtotal * 0.02;
+    const taxes = (subtotal + platformFee) * 0.05;
+    return subtotal + order.deliveryCharges + platformFee + taxes;
   };
 
   const handlePrint = () => {

@@ -1,3 +1,4 @@
+
 'use client';
 
 import {
@@ -17,6 +18,7 @@ export interface User {
   email: string;
   role: UserRole;
   name?: string;
+  digitalId?: string;
   status?: UserStatus;
   reason?: string; // For rejection or on-hold status
 }
@@ -59,6 +61,7 @@ const demoUsers: Record<string, User> = {
     role: 'buyer',
     name: 'Priya Sharma',
     status: 'Active',
+    digitalId: 'KRS-BUY-12345'
   },
   'admin@krishisetu.com': {
     id: 'admin-1',
