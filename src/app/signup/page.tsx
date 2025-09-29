@@ -23,6 +23,7 @@ import { Loader2 } from 'lucide-react';
 import { Logo } from '@/components/logo';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Separator } from '@/components/ui/separator';
+import { useAuth } from '@/hooks/use-auth';
 
 const signupSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters.'),
@@ -49,6 +50,7 @@ export default function SignupPage() {
   const router = useRouter();
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
+  const { signup } = useAuth();
 
   const form = useForm<z.infer<typeof signupSchema>>({
     resolver: zodResolver(signupSchema),
@@ -66,18 +68,22 @@ export default function SignupPage() {
 
   async function onSubmit(values: z.infer<typeof signupSchema>) {
     setIsLoading(true);
-    console.log('Simulating signup with:', values);
-
-    // Simulate API call
-    await new Promise(resolve => setTimeout(resolve, 1500));
-
-    toast({
-      title: 'Account Created!',
-      description: 'Your account has been successfully created. Please log in.',
-    });
-    
-    router.push('/login');
-    setIsLoading(false);
+    try {
+      await signup(values.name, values.email, values.password, values.role, values.buyerType);
+      toast({
+        title: 'Account Created!',
+        description: 'Your account has been successfully created. Please log in.',
+      });
+      router.push('/login');
+    } catch (error: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Signup Failed',
+        description: error.message || 'An unexpected error occurred.',
+      });
+    } finally {
+      setIsLoading(false);
+    }
   }
 
   return (
@@ -140,7 +146,7 @@ export default function SignupPage() {
                           <RadioGroupItem value="individual" />
                         </FormControl>
                         <FormLabel className="font-normal">Individual Buyer</FormLabel>
-                      </FormItem>
+                      </Item>
                       <FormItem className="flex items-center space-x-2 space-y-0">
                         <FormControl>
                           <RadioGroupItem value="institutional" />
