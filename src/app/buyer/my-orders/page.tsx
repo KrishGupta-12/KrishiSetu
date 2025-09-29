@@ -35,13 +35,13 @@ import {
   DialogFooter,
   DialogDescription,
 } from '@/components/ui/dialog';
-import { Invoice } from '@/components/invoice';
+import { Invoice, FarmerDetails } from '@/components/invoice';
 import { useOrders, Order } from '@/hooks/use-inquiries';
 import { useAuth, User } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
 import { Textarea } from '@/components/ui/textarea';
 import { db } from '@/lib/firebase';
-import { addDoc, collection, serverTimestamp, Timestamp } from 'firebase/firestore';
+import { addDoc, collection, doc, getDoc, serverTimestamp, Timestamp } from 'firebase/firestore';
 
 const reviewSchema = z.object({
   rating: z.number().min(1).max(5),
@@ -52,6 +52,10 @@ const disputeSchema = z.object({
   reason: z.string().min(20, 'Please provide a detailed reason for the dispute (min. 20 characters).'),
 });
 
+interface TrustScore {
+    trustScore: number;
+}
+
 export default function MyOrdersPage() {
   const { orders } = useOrders();
   const { user } = useAuth() as { user: User };
@@ -59,6 +63,7 @@ export default function MyOrdersPage() {
   const [selectedOrderForReview, setSelectedOrderForReview] = useState<Order | null>(null);
   const [selectedOrderForDispute, setSelectedOrderForDispute] = useState<Order | null>(null);
   const [selectedOrderForInvoice, setSelectedOrderForInvoice] = useState<Order | null>(null);
+  const [invoiceFarmerDetails, setInvoiceFarmerDetails] = useState<FarmerDetails | undefined>(undefined);
 
 
   const reviewForm = useForm<z.infer<typeof reviewSchema>>({ resolver: zodResolver(reviewSchema), defaultValues: { rating: 0 } });
@@ -86,9 +91,31 @@ export default function MyOrdersPage() {
     setSelectedOrderForInvoice(null);
   };
   
-  const triggerDownload = (order: Order) => {
+  const triggerDownload = async (order: Order) => {
     setSelectedOrderForInvoice(order);
-    setTimeout(() => handleDownloadInvoice(order), 100);
+
+    // Fetch farmer details for the invoice
+    try {
+        const farmerUserQuery = await getDoc(doc(db, 'users', order.farmerId));
+        const trustScoreQuery = await getDoc(doc(db, 'trustScores', order.farmerId));
+
+        let details: FarmerDetails = { name: 'N/A', village: 'N/A', contact: 'N/A', trustScore: 0 };
+        if (farmerUserQuery.exists()) {
+            const farmerData = farmerUserQuery.data() as User;
+            details.name = farmerData.name;
+            details.contact = farmerData.primaryAddress?.contactPhone || 'Not provided';
+            details.village = farmerData.primaryAddress?.address || 'Not provided';
+        }
+        if (trustScoreQuery.exists()) {
+            details.trustScore = (trustScoreQuery.data() as TrustScore).trustScore;
+        }
+        setInvoiceFarmerDetails(details);
+        
+    } catch(e) {
+        console.error("Failed to fetch farmer details for invoice", e);
+    }
+    
+    setTimeout(() => handleDownloadInvoice(order), 200); // Give state a moment to update
   }
 
   const handleReviewSubmit = async (values: z.infer<typeof reviewSchema>) => {
@@ -175,7 +202,7 @@ export default function MyOrdersPage() {
                     <TableCell className="font-medium">{order.id.substring(0, 8)}</TableCell>
                     <TableCell>{order.createdAt instanceof Timestamp ? order.createdAt.toDate().toLocaleDateString() : 'Processing...'}</TableCell>
                     <TableCell>{order.farmerId}</TableCell>
-                    <TableCell>Rs. {order.totalPayable.toFixed(2)}</TableCell>
+                    <TableCell>₹{order.totalPayable.toFixed(2)}</TableCell>
                     <TableCell>
                       {getStatusBadge(order.status)}
                     </TableCell>
@@ -221,11 +248,11 @@ export default function MyOrdersPage() {
         </Card>
       </div>
 
-       {/* Hidden Dialog for PDF Generation */}
+       {/* Hidden Container for PDF Generation */}
       {selectedOrderForInvoice && (
-        <div className="opacity-0 fixed -z-50 left-[-9999px]">
-            <div id={`invoice-container-${selectedOrderForInvoice.id}`}>
-                <Invoice order={selectedOrderForInvoice} user={user} />
+        <div className="opacity-0 fixed -z-50 left-[-9999px] top-0">
+            <div id={`invoice-container-${selectedOrderForInvoice.id}`} className="w-[800px]">
+                <Invoice order={selectedOrderForInvoice} user={user} farmerDetails={invoiceFarmerDetails} />
             </div>
         </div>
       )}
