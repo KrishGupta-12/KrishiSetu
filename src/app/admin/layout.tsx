@@ -13,21 +13,44 @@ import { MainNav, NavItem } from '@/components/main-nav';
 import { Logo } from '@/components/logo';
 import { UserNav } from '@/components/user-nav';
 import { Separator } from '@/components/ui/separator';
-
-const navItems: NavItem[] = [
-  { href: '/admin/dashboard', title: 'Dashboard', icon: LayoutDashboard },
-  { href: '/admin/users', title: 'Manage Users', icon: Users },
-  { href: '/admin/verifications', title: 'Verifications', icon: UserCheck, badge: '5' },
-  { href: '/admin/listings', title: 'Produce Listings', icon: ShoppingBasket },
-  { href: '/admin/alerts', title: 'Push Alerts', icon: ShieldAlert },
-  { href: '/admin/analytics', title: 'Analytics', icon: BarChart4 },
-];
+import { useEffect, useState } from 'react';
+import { collection, query, where, onSnapshot } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
 
 export default function AdminLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const [pendingVerifications, setPendingVerifications] = useState(0);
+
+  useEffect(() => {
+    const verificationsQuery = query(
+      collection(db, 'verifications'),
+      where('status', '==', 'Pending')
+    );
+
+    const unsubscribe = onSnapshot(verificationsQuery, (snapshot) => {
+      setPendingVerifications(snapshot.size);
+    });
+
+    return () => unsubscribe();
+  }, []);
+
+  const navItems: NavItem[] = [
+    { href: '/admin/dashboard', title: 'Dashboard', icon: LayoutDashboard },
+    { href: '/admin/users', title: 'Manage Users', icon: Users },
+    {
+      href: '/admin/verifications',
+      title: 'Verifications',
+      icon: UserCheck,
+      badge: pendingVerifications > 0 ? String(pendingVerifications) : undefined,
+    },
+    { href: '/admin/listings', title: 'Produce Listings', icon: ShoppingBasket },
+    { href: '/admin/alerts', title: 'Push Alerts', icon: ShieldAlert },
+    { href: '/admin/analytics', title: 'Analytics', icon: BarChart4 },
+  ];
+
   return (
     <RouteGuard allowedRoles={['admin']}>
       <div className="grid min-h-screen w-full md:grid-cols-[220px_1fr] lg:grid-cols-[280px_1fr]">
