@@ -11,7 +11,7 @@ import { Separator } from '@/components/ui/separator';
 import { Loader2, CheckCircle, ShieldCheck } from 'lucide-react';
 import { Table, TableBody, TableCell, TableRow } from '@/components/ui/table';
 import { db } from '@/lib/firebase';
-import { doc, updateDoc, runTransaction } from 'firebase/firestore';
+import { doc, updateDoc, runTransaction, getDoc } from 'firebase/firestore';
 import { updateTrustScore } from '@/lib/trust-score-updater';
 
 
@@ -48,9 +48,35 @@ export default function PaymentPage() {
       const transactionId = `TXN${Date.now()}`;
       
       try {
-        await updateDoc(orderRef, { status: 'delivered', transactionId });
+        await runTransaction(db, async (transaction) => {
+          // 1. Update each produce item's quantity
+          for (const item of order.crops) {
+            const produceRef = doc(db, 'produce', item.produceId);
+            const produceDoc = await transaction.get(produceRef);
 
-        // Trigger trust score update for the farmer
+            if (!produceDoc.exists()) {
+              throw new Error(`Produce item ${item.produceId} not found.`);
+            }
+
+            const currentQuantity = produceDoc.data().quantity;
+            const newQuantity = currentQuantity - item.quantity;
+
+            if (newQuantity < 0) {
+              throw new Error(`Not enough stock for ${item.cropName}.`);
+            }
+            
+            if (newQuantity > 0) {
+              transaction.update(produceRef, { quantity: newQuantity });
+            } else {
+              transaction.update(produceRef, { quantity: 0, status: 'sold' });
+            }
+          }
+
+          // 2. Update the order status
+          transaction.update(orderRef, { status: 'delivered', transactionId });
+        });
+
+        // 3. Trigger trust score update for the farmer (after transaction succeeds)
         await updateTrustScore(order.farmerId);
 
         setIsLoading(false);
@@ -63,9 +89,9 @@ export default function PaymentPage() {
             router.push('/buyer/my-orders');
         }, 3000);
 
-      } catch (error) {
+      } catch (error: any) {
         console.error("Payment and update failed: ", error);
-        toast({ variant: 'destructive', title: 'Update Failed', description: 'Payment was successful but updating order status failed.' });
+        toast({ variant: 'destructive', title: 'Update Failed', description: error.message || 'Payment was successful but updating order status failed.' });
         setIsLoading(false);
       }
     }
