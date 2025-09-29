@@ -2,7 +2,7 @@
 'use client';
 
 import React, { createContext, useState, useContext, ReactNode, useEffect } from 'react';
-import { collection, addDoc, updateDoc, onSnapshot, doc, query, where, orderBy } from 'firebase/firestore';
+import { collection, addDoc, updateDoc, onSnapshot, doc, query, where, orderBy, serverTimestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useAuth } from '@/hooks/use-auth';
 import { updateProduce } from '@/hooks/use-produce';
@@ -27,6 +27,7 @@ export interface Inquiry {
   deliveryMethod: 'pickup' | 'delivery';
   deliveryAddress?: string;
   items: InquiryItem[];
+  farmerIds: string[]; // Added for easier querying
   status: 'Pending' | 'Accepted' | 'Rejected' | 'Paid';
   rejectionReason?: string;
   createdAt: any; // Firestore timestamp
@@ -35,7 +36,7 @@ export interface Inquiry {
 // Define the context type
 interface InquiryContextType {
   inquiries: Inquiry[];
-  addInquiry: (inquiry: Omit<Inquiry, 'id' | 'status' | 'createdAt'>) => Promise<void>;
+  addInquiry: (inquiry: Omit<Inquiry, 'id' | 'status' | 'createdAt' | 'farmerIds'>) => Promise<void>;
   updateInquiryStatus: (inquiryId: string, status: 'Accepted' | 'Rejected' | 'Paid', reason?: string) => Promise<void>;
 }
 
@@ -57,42 +58,43 @@ export const InquiryProvider = ({ children }: { children: ReactNode }) => {
     } else if (user.role === 'buyer') {
         q = query(collection(db, 'inquiries'), where('buyerId', '==', user.id), orderBy('createdAt', 'desc'));
     } else { // farmer
-        q = query(collection(db, 'inquiries'), where('items', 'array-contains-any', [{farmerId: user.id}]), orderBy('createdAt', 'desc'));
+        q = query(collection(db, 'inquiries'), where('farmerIds', 'array-contains', user.id), orderBy('createdAt', 'desc'));
     }
 
     const unsubscribe = onSnapshot(q, (snapshot) => {
       const inquiriesData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Inquiry));
-      
-      // The array-contains-any query for farmers is tricky in firestore, so we double-filter on the client.
-      if (user.role === 'farmer') {
-        setInquiries(inquiriesData.filter(inq => inq.items.some(item => item.farmerId === user.id)));
-      } else {
-        setInquiries(inquiriesData);
-      }
+      setInquiries(inquiriesData);
+    }, (error) => {
+        console.error("Firestore (inquiries) snapshot error:", error);
     });
 
     return () => unsubscribe();
   }, [user]);
 
-  const addInquiry = async (inquiry: Omit<Inquiry, 'id' | 'status' | 'createdAt'>) => {
+  const addInquiry = async (inquiry: Omit<Inquiry, 'id' | 'status' | 'createdAt' | 'farmerIds'>) => {
+    const farmerIds = [...new Set(inquiry.items.map(item => item.farmerId))];
     await addDoc(collection(db, 'inquiries'), {
         ...inquiry,
+        farmerIds,
         status: 'Pending',
-        createdAt: new Date(),
+        createdAt: serverTimestamp(),
     });
   };
 
   const updateInquiryStatus = async (inquiryId: string, status: 'Accepted' | 'Rejected' | 'Paid', reason?: string) => {
     const inquiryRef = doc(db, 'inquiries', inquiryId);
-    await updateDoc(inquiryRef, {
-        status,
-        rejectionReason: status === 'Rejected' ? reason : null,
-    });
+    const updateData: any = { status };
+     if (status === 'Rejected') {
+        updateData.rejectionReason = reason;
+    }
+
+    await updateDoc(inquiryRef, updateData);
 
     if (status === 'Paid') {
       const inquiry = inquiries.find(inq => inq.id === inquiryId);
       if (inquiry) {
         for (const item of inquiry.items) {
+          // This assumes updateProduce is exported and can be called statically
           await updateProduce(item.produceId, { status: 'Sold' });
         }
       }
