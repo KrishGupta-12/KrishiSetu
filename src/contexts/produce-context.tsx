@@ -19,7 +19,7 @@ interface ProduceContextType {
   addProduce: (produce: Omit<Produce, 'id'>) => void;
 }
 
-const ProduceContext = createContext<ProduceContextType | undefined>(undefined);
+export const ProduceContext = createContext<ProduceContextType | undefined>(undefined);
 
 const initialProduce: Produce[] = [
     {
