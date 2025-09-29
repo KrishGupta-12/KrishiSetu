@@ -1,10 +1,12 @@
 
+
 'use client';
 
 import React, { createContext, useState, useContext, ReactNode, useEffect } from 'react';
 import { collection, addDoc, updateDoc, deleteDoc, onSnapshot, doc, query, serverTimestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import { useAuth } from '@/hooks/use-auth';
+import type { UserStatus } from './auth-context';
+
 
 export interface Produce {
   id: string;
@@ -18,6 +20,10 @@ export interface Produce {
   status: 'Available' | 'Reserved' | 'Sold';
   isOrganic?: boolean;
   createdAt: any;
+  // Denormalized data for performance
+  farmerStatus?: UserStatus;
+  farmerTrustScore?: number;
+  farmerDigitalId?: string;
 }
 
 interface ProduceContextType {
@@ -31,7 +37,6 @@ export const ProduceContext = createContext<ProduceContextType | undefined>(unde
 
 export const ProduceProvider = ({ children }: { children: ReactNode }) => {
   const [produceListings, setProduceListings] = useState<Produce[]>([]);
-  const { user } = useAuth();
 
   useEffect(() => {
     const q = query(collection(db, 'produce'));

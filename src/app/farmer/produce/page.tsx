@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -7,7 +8,7 @@ import * as z from 'zod';
 import Image from 'next/image';
 import { useState } from 'react';
 import { useProduce, Produce } from '@/hooks/use-produce';
-import { useAuth } from '@/hooks/use-auth';
+import { useAuth, User } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 
@@ -61,7 +62,7 @@ const availableCrops = [
 ];
 
 export default function ProducePage() {
-  const { user } = useAuth();
+  const { user } = useAuth() as { user: User};
   const { produceListings, addProduce, updateProduce, deleteProduce } = useProduce();
   const { toast } = useToast();
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -82,7 +83,7 @@ export default function ProducePage() {
     const selectedCrop = availableCrops.find(c => c.name === values.cropName);
     const photo = PlaceHolderImages.find(p => p.id === selectedCrop?.imageId);
 
-    const produceData = {
+    const produceData: Omit<Produce, 'id' | 'createdAt'> = {
       farmerId: user.id,
       farmerName: user.name || 'Demo Farmer',
       cropName: values.cropName,
@@ -91,7 +92,11 @@ export default function ProducePage() {
       isOrganic: values.isOrganic,
       photoUrl: photo?.imageUrl || '',
       photoHint: photo?.imageHint || '',
-      status: 'Available' as Produce['status'],
+      status: 'Available',
+      // Embed farmer details for efficient querying on buyer side
+      farmerStatus: user.status,
+      farmerTrustScore: user.trustScore,
+      farmerDigitalId: user.digitalId,
     };
     
     if (editingId) {
