@@ -100,7 +100,7 @@ export default function MyOrdersPage() {
              senderId: user.id,
              senderName: user.name,
              message: values.reason,
-             timestamp: serverTimestamp(),
+             timestamp: Timestamp.now(),
          }],
          createdAt: serverTimestamp(),
      });
