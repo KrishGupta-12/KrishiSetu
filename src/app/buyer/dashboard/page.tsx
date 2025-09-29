@@ -2,7 +2,7 @@
 'use client';
 
 import Image from 'next/image';
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useCallback } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import * as z from 'zod';
@@ -115,6 +115,11 @@ export default function BuyerDashboard() {
   const [marketData, setMarketData] = useState<any>({});
   const [loadingMarketData, setLoadingMarketData] = useState(true);
   const [itemQuantities, setItemQuantities] = useState<Record<string, number>>({});
+  const cartRef = useRef<CartItem[]>([]);
+
+  useEffect(() => {
+    cartRef.current = cart;
+  }, [cart]);
 
 
   useEffect(() => {
@@ -151,6 +156,13 @@ export default function BuyerDashboard() {
     },
   });
 
+  const showAddToCartToast = useCallback((quantity: number, cropName: string) => {
+    toast({
+      title: 'Added to Cart',
+      description: `${quantity} unit(s) of ${cropName} has been added.`,
+    });
+  }, [toast]);
+
   const addToCart = (produce: Produce) => {
     const quantity = itemQuantities[produce.id] || 1;
     
@@ -183,17 +195,13 @@ export default function BuyerDashboard() {
                 photoURL: produce.photoURL,
             });
         }
-
-        toast({
-            title: 'Added to Cart',
-            description: `${quantity} unit(s) of ${produce.cropName} has been added.`,
-        });
-
+        
+        showAddToCartToast(quantity, produce.cropName);
         setItemQuantities(prev => ({...prev, [produce.id]: 1}));
 
         return newCart;
     });
-};
+  };
 
 
   const removeFromCart = (produceId: string) => {
