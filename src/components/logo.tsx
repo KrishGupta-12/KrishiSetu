@@ -20,7 +20,7 @@ export function Logo({ className, ...props }: SVGProps<SVGSVGElement>) {
         <path d="M12 7c4 0 6-2 6-5" />
         <path d="M12 7c-4 0-6-2-6-5" />
       </svg>
-      <span className="text-2xl font-bold text-primary">KrishiMitra</span>
+      <span className="text-2xl font-bold text-primary">KrishiSetu</span>
     </div>
   );
 }

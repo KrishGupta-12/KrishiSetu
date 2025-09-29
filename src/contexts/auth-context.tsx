@@ -56,7 +56,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     // Simulate checking for a logged-in user in session storage
-    const storedUser = sessionStorage.getItem('krishimitra-user');
+    const storedUser = sessionStorage.getItem('krishisetu-user');
     if (storedUser) {
       setUser(JSON.parse(storedUser));
     }
@@ -67,7 +67,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // This is a mock login. In a real app, you'd validate credentials against a server.
     const foundUser = demoUsers[email.toLowerCase()];
     if (foundUser) {
-      sessionStorage.setItem('krishimitra-user', JSON.stringify(foundUser));
+      sessionStorage.setItem('krishisetu-user', JSON.stringify(foundUser));
       setUser(foundUser);
     } else {
       throw new Error('Invalid email or password.');
@@ -75,7 +75,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const logout = () => {
-    sessionStorage.removeItem('krishimitra-user');
+    sessionStorage.removeItem('krishisetu-user');
     setUser(null);
     router.push('/');
   };

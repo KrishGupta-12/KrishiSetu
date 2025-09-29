@@ -20,7 +20,7 @@ export default function BuyerDashboard() {
   const { user } = useAuth();
   
   const handleContact = (farmerName: string) => {
-    window.location.href = `mailto:demo-farmer@example.com?subject=Inquiry about your produce from KrishiMitra&body=Hello ${farmerName}, I'm interested in your listing.`;
+    window.location.href = `mailto:demo-farmer@example.com?subject=Inquiry about your produce from KrishiSetu&body=Hello ${farmerName}, I'm interested in your listing.`;
   };
 
   return (

@@ -4,7 +4,7 @@ import { Providers } from '@/components/providers';
 import { Toaster } from "@/components/ui/toaster"
 
 export const metadata: Metadata = {
-  title: 'KrishiMitra',
+  title: 'KrishiSetu',
   description: 'AI-Powered Platform for Smarter Farming',
 };
 

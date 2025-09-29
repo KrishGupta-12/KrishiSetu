@@ -10,7 +10,7 @@ export default function LoginPage() {
         <div className="mb-8 flex justify-center">
           <Logo className="h-12 w-auto" />
         </div>
-        <h1 className="text-2xl font-bold text-center mb-1">Welcome to KrishiMitra</h1>
+        <h1 className="text-2xl font-bold text-center mb-1">Welcome to KrishiSetu</h1>
         <p className="text-muted-foreground text-center mb-6">AI-Powered Platform for Smarter Farming</p>
         <LoginForm />
       </div>

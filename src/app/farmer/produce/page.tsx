@@ -149,7 +149,7 @@ export default function ProducePage() {
                       <FormItem>
                         <FormLabel>Price</FormLabel>
                         <FormControl>
-                          <Input placeholder="e.g., ₹25/kg" {...field} />
+                          <Input placeholder="e.g., Rs. 25/kg" {...field} />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
