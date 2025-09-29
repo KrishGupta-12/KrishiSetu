@@ -1,4 +1,5 @@
 
+
 'use client';
 import { useAuth, User } from '@/hooks/use-auth';
 import {
@@ -42,6 +43,7 @@ import Link from 'next/link';
 import { VerificationForm } from '@/app/farmer/verification/verification-form';
 import { useState } from 'react';
 import { Chatbot } from '@/components/chatbot';
+import { NotificationsPopover } from '@/components/notifications-popover';
 
 const navItems: NavItem[] = [
   { href: '/farmer/dashboard', title: 'Dashboard', icon: LayoutDashboard },
@@ -161,6 +163,7 @@ export default function FarmerLayout({
             <div className="w-full flex-1">
               {/* Optional header content */}
             </div>
+             <NotificationsPopover />
             <UserNav />
           </header>
           <main className="flex flex-1 flex-col gap-4 p-4 lg:gap-6 lg:p-6 bg-background">

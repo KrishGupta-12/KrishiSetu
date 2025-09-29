@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import {
@@ -9,6 +10,7 @@ import {
   ShieldAlert,
   UserCheck,
   MessageSquareWarning,
+  Star,
 } from 'lucide-react';
 import { RouteGuard } from '@/components/route-guard';
 import { MainNav, NavItem } from '@/components/main-nav';
@@ -68,6 +70,7 @@ export default function AdminLayout({
       badge: openDisputes > 0 ? String(openDisputes) : undefined,
     },
     { href: '/admin/alerts', title: 'Push Alerts', icon: ShieldAlert },
+    { href: '/admin/trust-scores', title: 'Trust Scores', icon: Star },
     { href: '/admin/analytics', title: 'Analytics', icon: BarChart4 },
   ];
 
