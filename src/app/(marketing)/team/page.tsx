@@ -6,12 +6,12 @@ import Link from 'next/link';
 
 const teamMembers = [
   {
-    name: "Arjun Verma",
+    name: "Krish Gupta",
     role: "Founder & CEO",
     department: "Leadership",
-    bio: "Arjun leads the vision of KrishiSetu, combining his passion for technology with his agricultural roots to build smarter farming solutions for a sustainable future.",
+    bio: "Krish leads the vision of KrishiSetu, combining his passion for technology with his agricultural roots to build smarter farming solutions for a sustainable future.",
     avatarId: "avatar-admin",
-    initials: "AV",
+    initials: "KG",
     linkedin: "https://www.linkedin.com/in/example",
     email: "mailto:contact@krishisetu.com"
   },
@@ -50,13 +50,11 @@ const teamMembers = [
 export default function TeamPage() {
     
   const renderMemberCard = (member: typeof teamMembers[0]) => {
-     const memberImage = PlaceHolderImages.find(p => p.id === member.avatarId);
      return (
         <Card key={member.name} className="max-w-sm w-full hover:shadow-xl transition-shadow duration-300">
             <CardHeader className="items-center text-center">
-                <Avatar className="h-28 w-28 mb-4">
-                {memberImage ? <AvatarImage src={memberImage.imageUrl} alt={member.name} /> : null}
-                <AvatarFallback>{member.initials}</AvatarFallback>
+                <Avatar className="h-28 w-28 mb-4 text-3xl">
+                    <AvatarFallback>{member.initials}</AvatarFallback>
                 </Avatar>
                 <CardTitle className="text-2xl">{member.name}</CardTitle>
                 <p className="text-base text-primary font-semibold">{member.role}</p>
