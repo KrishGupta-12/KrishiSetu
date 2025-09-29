@@ -10,8 +10,13 @@ export default function MarketingLayout({
   return (
     <div className="flex flex-col min-h-screen">
       <header className="px-4 lg:px-6 h-14 flex items-center bg-card border-b sticky top-0 z-50">
-        <Logo className="h-8" />
+        <Link href="/">
+          <Logo className="h-8" />
+        </Link>
         <nav className="ml-auto items-center hidden md:flex gap-4 sm:gap-6">
+          <Link href="/" className="text-sm font-medium hover:underline underline-offset-4">
+            Home
+          </Link>
           <Link href="/features" className="text-sm font-medium hover:underline underline-offset-4">
             Features
           </Link>
