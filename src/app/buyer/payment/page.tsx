@@ -11,7 +11,7 @@ import { Separator } from '@/components/ui/separator';
 import { Loader2, CheckCircle, ShieldCheck } from 'lucide-react';
 import { Table, TableBody, TableCell, TableRow } from '@/components/ui/table';
 import { db } from '@/lib/firebase';
-import { doc, updateDoc, runTransaction, getDoc } from 'firebase/firestore';
+import { doc, updateDoc, runTransaction, getDoc, DocumentReference } from 'firebase/firestore';
 import { updateTrustScore } from '@/lib/trust-score-updater';
 
 
@@ -49,10 +49,19 @@ export default function PaymentPage() {
       
       try {
         await runTransaction(db, async (transaction) => {
-          // 1. Update each produce item's quantity
-          for (const item of order.crops) {
-            const produceRef = doc(db, 'produce', item.produceId);
-            const produceDoc = await transaction.get(produceRef);
+          // 1. Array of all produce document references to read
+          const produceRefs = order.crops.map(item => doc(db, 'produce', item.produceId));
+          
+          // 2. Execute all reads first
+          const produceDocs = await Promise.all(
+            produceRefs.map(ref => transaction.get(ref))
+          );
+
+          // 3. Now, perform all writes
+          for (let i = 0; i < produceDocs.length; i++) {
+            const produceDoc = produceDocs[i];
+            const item = order.crops[i];
+            const produceRef = produceRefs[i];
 
             if (!produceDoc.exists()) {
               throw new Error(`Produce item ${item.produceId} not found.`);
@@ -72,11 +81,11 @@ export default function PaymentPage() {
             }
           }
 
-          // 2. Update the order status
+          // 4. Finally, update the order status
           transaction.update(orderRef, { status: 'delivered', transactionId });
         });
 
-        // 3. Trigger trust score update for the farmer (after transaction succeeds)
+        // 5. Trigger trust score update for the farmer (after transaction succeeds)
         await updateTrustScore(order.farmerId);
 
         setIsLoading(false);
