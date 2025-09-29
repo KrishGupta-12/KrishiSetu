@@ -87,10 +87,27 @@ export default function FarmerDisputesPage() {
     setReply('');
     toast({ title: "Reply Sent" });
   };
+  
+  const getResolutionText = (resolution: Dispute['resolution']) => {
+    if (resolution === 'in_favor_of_farmer') return 'Resolved in your favor';
+    if (resolution === 'in_favor_of_buyer') return 'Resolved in buyer\'s favor';
+    if (resolution === 'mutual') return 'Resolved mutually';
+    return 'Closed';
+  }
 
-  const getBadgeForStatus = (status: Dispute['status']) => {
-    if (status === 'open') return <Badge variant="destructive">Open</Badge>;
-    return <Badge variant="secondary">Closed</Badge>;
+  const getDisputeOutcomeBadge = (dispute: Dispute) => {
+    if (dispute.status === 'open') {
+      return <Badge variant="destructive">Open</Badge>;
+    }
+    
+    switch (dispute.resolution) {
+      case 'in_favor_of_farmer':
+        return <Badge className="bg-green-100 text-green-800 border-green-200">Won</Badge>;
+      case 'in_favor_of_buyer':
+        return <Badge variant="destructive">Lost</Badge>;
+      default:
+        return <Badge variant="secondary">Closed</Badge>;
+    }
   };
 
   return (
@@ -106,7 +123,7 @@ export default function FarmerDisputesPage() {
               <button key={d.id} onClick={() => setActiveDispute(d)} className={`p-3 text-left rounded-lg border ${activeDispute?.id === d.id ? 'bg-secondary' : 'hover:bg-secondary/50'}`}>
                 <div className="flex justify-between items-center">
                   <p className="font-semibold text-sm">Order: {d.orderId.substring(0,8)}</p>
-                  {getBadgeForStatus(d.status)}
+                  {getDisputeOutcomeBadge(d)}
                 </div>
                 <p className="text-xs text-muted-foreground">Buyer ID: {d.buyerId.substring(0,8)}...</p>
               </button>
@@ -120,7 +137,14 @@ export default function FarmerDisputesPage() {
       <Card className="md:col-span-2">
         <CardHeader>
           <CardTitle>Conversation</CardTitle>
-          {activeDispute && <CardDescription>Order ID: {activeDispute.orderId}</CardDescription>}
+          {activeDispute && <CardDescription>
+              Order ID: {activeDispute.orderId}
+              {activeDispute.status === 'closed' && (
+                  <span className={`ml-2 font-semibold ${activeDispute.resolution === 'in_favor_of_farmer' ? 'text-green-600' : 'text-red-600'}`}>
+                     - {getResolutionText(activeDispute.resolution)}
+                  </span>
+              )}
+          </CardDescription>}
         </CardHeader>
         <CardContent className="flex flex-col h-[70vh]">
           {activeDispute ? (
