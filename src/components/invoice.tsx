@@ -2,9 +2,6 @@
 
 'use client';
 
-import { useEffect, useState } from 'react';
-import { doc, getDoc, collection, query, where, getDocs } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
 import { Logo } from '@/components/logo';
 import {
   Table,
@@ -19,46 +16,13 @@ import { CheckCircle } from 'lucide-react';
 import type { User } from '@/hooks/use-auth';
 import type { Order } from '@/hooks/use-inquiries';
 
-export interface FarmerDetails {
-    name: string;
-}
-
 interface InvoiceProps {
   order: Order;
   user: User;
   farmerId: string; // This is the digitalId
 }
 
-export function Invoice({ order, user, farmerId }: InvoiceProps) {
-  const [farmerDetails, setFarmerDetails] = useState<FarmerDetails | null>(null);
-
-  useEffect(() => {
-    const fetchFarmerDetails = async () => {
-        if (!farmerId) return;
-        try {
-            const usersQuery = query(collection(db, 'users'), where('digitalId', '==', farmerId));
-            const usersSnap = await getDocs(usersQuery);
-            
-            if (!usersSnap.empty) {
-                const farmerData = usersSnap.docs[0].data() as User;
-                 setFarmerDetails({
-                    name: farmerData.name,
-                });
-            } else {
-                 console.error("No user found with digitalId:", farmerId);
-                 setFarmerDetails({ name: order.farmerName || 'N/A' });
-            }
-
-        } catch (error) {
-            console.error("Failed to fetch farmer details for invoice:", error);
-            setFarmerDetails({ name: order.farmerName || 'N/A' });
-        }
-    };
-
-    fetchFarmerDetails();
-  }, [farmerId, order.farmerName]);
-
-
+export function Invoice({ order, user }: InvoiceProps) {
   return (
     <div className="p-4 bg-white text-black font-sans text-xs">
       {/* Header */}
@@ -87,14 +51,8 @@ export function Invoice({ order, user, farmerId }: InvoiceProps) {
         </div>
         <div>
           <h2 className="font-bold text-gray-700 mb-1">Farmer Details</h2>
-          {farmerDetails ? (
-            <>
-                <p><strong>{farmerDetails.name}</strong></p>
-                <p className="text-gray-600">Farmer ID: {order.farmerId}</p>
-            </>
-          ) : (
-             <p className="text-gray-500">Loading farmer details...</p>
-          )}
+          <p><strong>{order.farmerName}</strong></p>
+          <p className="text-gray-600">Farmer ID: {order.farmerId}</p>
         </div>
       </div>
 
@@ -107,8 +65,8 @@ export function Invoice({ order, user, farmerId }: InvoiceProps) {
               <TableHead className="w-[30px] p-2">Item No.</TableHead>
               <TableHead className="p-2">Crop/Product</TableHead>
               <TableHead className="text-center p-2">Quantity</TableHead>
-              <TableHead className="text-right p-2">Unit Price (Rs.)</TableHead>
-              <TableHead className="text-right p-2">Total (Rs.)</TableHead>
+              <TableHead className="text-right p-2">Unit Price (Rs. )</TableHead>
+              <TableHead className="text-right p-2">Total (Rs. )</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -132,23 +90,23 @@ export function Invoice({ order, user, farmerId }: InvoiceProps) {
                 <TableBody>
                     <TableRow>
                         <TableCell className="text-gray-600 p-2">Subtotal</TableCell>
-                        <TableCell className="text-right font-medium p-2">Rs. {order.subtotal.toFixed(2)}</TableCell>
+                        <TableCell className="text-right font-medium p-2">Rs.  {order.subtotal.toFixed(2)}</TableCell>
                     </TableRow>
                      <TableRow>
                         <TableCell className="text-gray-600 p-2">Delivery Charges</TableCell>
-                        <TableCell className="text-right font-medium p-2">Rs. {order.deliveryCharges.toFixed(2)}</TableCell>
+                        <TableCell className="text-right font-medium p-2">Rs.  {order.deliveryCharges.toFixed(2)}</TableCell>
                     </TableRow>
                      <TableRow>
                         <TableCell className="text-gray-600 p-2">Platform Fee</TableCell>
-                        <TableCell className="text-right font-medium p-2">Rs. {order.platformFee.toFixed(2)}</TableCell>
+                        <TableCell className="text-right font-medium p-2">Rs.  {order.platformFee.toFixed(2)}</TableCell>
                     </TableRow>
                      <TableRow>
                         <TableCell className="text-gray-600 p-2">Taxes</TableCell>
-                        <TableCell className="text-right font-medium p-2">Rs. {order.taxAmount.toFixed(2)}</TableCell>
+                        <TableCell className="text-right font-medium p-2">Rs.  {order.taxAmount.toFixed(2)}</TableCell>
                     </TableRow>
                     <TableRow className="font-bold text-sm bg-gray-50">
                         <TableCell className="p-2">Total Payable</TableCell>
-                        <TableCell className="text-right p-2">Rs. {order.totalPayable.toFixed(2)}</TableCell>
+                        <TableCell className="text-right p-2">Rs.  {order.totalPayable.toFixed(2)}</TableCell>
                     </TableRow>
                 </TableBody>
             </Table>
