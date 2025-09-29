@@ -34,7 +34,11 @@ export function RouteGuard({ allowedRoles, children }: RouteGuardProps) {
       const allowedPaths = ['/farmer/verification', '/farmer/profile', '/farmer/dashboard'];
       if (!allowedPaths.includes(pathname)) {
           router.replace('/farmer/dashboard');
-          return null;
+          return (
+            <div className="flex h-screen items-center justify-center">
+                <Loader2 className="h-8 w-8 animate-spin text-primary" />
+            </div>
+          );
       }
   }
 
