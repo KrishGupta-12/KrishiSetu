@@ -10,7 +10,8 @@ import {
   UserCheck,
   ShieldCheck,
   AlertTriangle,
-  MailWarning
+  MailWarning,
+  XCircle,
 } from 'lucide-react';
 import { RouteGuard } from '@/components/route-guard';
 import { MainNav, NavItem } from '@/components/main-nav';
@@ -152,5 +153,3 @@ export default function FarmerLayout({
     </RouteGuard>
   );
 }
-
-    

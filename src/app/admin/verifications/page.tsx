@@ -73,12 +73,25 @@ const initialVerifications = [
   { id: 'ver-4', farmerName: 'Ramesh Kumar', submissionDate: '2024-07-15', status: 'Approved' as VerificationStatus, details: { /* ... */ } },
 ];
 
+const rejectionReasons = [
+    "Incomplete or invalid documents",
+    "ID photo was unclear",
+    "Farm photos are not clear",
+    "Personal details do not match ID",
+    "Other",
+];
+
 export default function AdminVerificationsPage() {
   const [verifications, setVerifications] = useState(initialVerifications);
   const [selectedVerification, setSelectedVerification] = useState<any | null>(null);
   const [activeTab, setActiveTab] = useState<TabStatus>('Pending');
+  
   const [onHoldReason, setOnHoldReason] = useState('');
   const [showOnHoldDialog, setShowOnHoldDialog] = useState(false);
+  
+  const [rejectionReason, setRejectionReason] = useState('');
+  const [showRejectionDialog, setShowRejectionDialog] = useState(false);
+
   const { toast } = useToast();
 
   const handleStatusChange = (id: string, status: VerificationStatus, reason?: string) => {
@@ -89,9 +102,12 @@ export default function AdminVerificationsPage() {
         title: `Application ${status}`,
         description: `The farmer's verification status has been updated.`
     });
+    // Close all dialogs
     setSelectedVerification(null);
     setShowOnHoldDialog(false);
+    setShowRejectionDialog(false);
     setOnHoldReason('');
+    setRejectionReason('');
   };
 
   const statusCounts = useMemo(() => verifications.reduce((acc, v) => {
@@ -136,12 +152,21 @@ export default function AdminVerificationsPage() {
                     <TableCell className="font-medium">{verification.farmerName}</TableCell>
                     <TableCell>{verification.submissionDate}</TableCell>
                     <TableCell>
-                      <Badge variant={
-                          verification.status === 'Approved' ? 'outline'
-                          : verification.status === 'Pending' ? 'secondary'
-                          : verification.status === 'On Hold' ? 'default'
-                          : 'destructive'
-                      }>{verification.status}</Badge>
+                      <Badge 
+                        variant={
+                            verification.status === 'Approved' ? 'default'
+                            : verification.status === 'Pending' ? 'secondary'
+                            : verification.status === 'On Hold' ? 'outline'
+                            : 'destructive'
+                        }
+                        className={
+                             verification.status === 'Approved' ? 'bg-green-100 text-green-800 border-green-200'
+                             : verification.status === 'On Hold' ? 'bg-white text-foreground'
+                             : ''
+                        }
+                      >
+                          {verification.status}
+                      </Badge>
                     </TableCell>
                     <TableCell>
                        <Button variant="outline" size="sm" onClick={() => setSelectedVerification(verification)}>
@@ -216,7 +241,7 @@ export default function AdminVerificationsPage() {
              <Button variant="outline" onClick={() => setShowOnHoldDialog(true)}>
                 <Clock className="mr-2 h-4 w-4" />On Hold
             </Button>
-            <Button variant="destructive" onClick={() => handleStatusChange(selectedVerification.id, 'Rejected', 'Incomplete or invalid documents.')}>
+            <Button variant="destructive" onClick={() => setShowRejectionDialog(true)}>
                 <XCircle className="mr-2 h-4 w-4" />Reject
             </Button>
             <Button className="bg-green-600 hover:bg-green-700" onClick={() => handleStatusChange(selectedVerification.id, 'Approved')}>
@@ -247,6 +272,32 @@ export default function AdminVerificationsPage() {
                   <AlertDialogCancel>Cancel</AlertDialogCancel>
                   <AlertDialogAction onClick={() => handleStatusChange(selectedVerification.id, 'On Hold', onHoldReason)} disabled={!onHoldReason}>
                       Confirm
+                  </AlertDialogAction>
+              </AlertDialogFooter>
+          </AlertDialogContent>
+      </AlertDialog>
+      
+       <AlertDialog open={showRejectionDialog} onOpenChange={setShowRejectionDialog}>
+          <AlertDialogContent>
+              <AlertDialogHeader>
+                  <AlertDialogTitle>Reject Application</AlertDialogTitle>
+                  <AlertDialogDescription>
+                      Please provide a reason for rejecting this application. This feedback is valuable for the farmer.
+                  </AlertDialogDescription>
+              </AlertDialogHeader>
+              <div className="py-4">
+                  <Label htmlFor="rejection-reason">Reason</Label>
+                  <Textarea 
+                      id="rejection-reason"
+                      placeholder="e.g., 'Submitted documents are invalid.'"
+                      value={rejectionReason}
+                      onChange={(e) => setRejectionReason(e.target.value)}
+                  />
+              </div>
+              <AlertDialogFooter>
+                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                  <AlertDialogAction onClick={() => handleStatusChange(selectedVerification.id, 'Rejected', rejectionReason)} disabled={!rejectionReason}>
+                      Confirm Rejection
                   </AlertDialogAction>
               </AlertDialogFooter>
           </AlertDialogContent>
