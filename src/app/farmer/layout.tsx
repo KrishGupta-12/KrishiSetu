@@ -41,6 +41,7 @@ import { PanelLeft } from 'lucide-react';
 import Link from 'next/link';
 import { VerificationForm } from '@/app/farmer/verification/verification-form';
 import { useState } from 'react';
+import { Chatbot } from '@/components/chatbot';
 
 const navItems: NavItem[] = [
   { href: '/farmer/dashboard', title: 'Dashboard', icon: LayoutDashboard },
@@ -116,15 +117,6 @@ export default function FarmerLayout({
     );
   };
 
-  const ChatbotWidget = () => (
-    <div className="fixed bottom-6 right-6 z-50">
-        <Button size="icon" className="rounded-full h-14 w-14 bg-primary hover:bg-primary/90 shadow-lg">
-            <Bot className="h-7 w-7" />
-            <span className="sr-only">Open Chatbot</span>
-        </Button>
-    </div>
-  )
-
   return (
     <RouteGuard allowedRoles={['farmer']}>
      <Dialog open={isVerificationOpen} onOpenChange={setIsVerificationOpen}>
@@ -174,7 +166,7 @@ export default function FarmerLayout({
           <main className="flex flex-1 flex-col gap-4 p-4 lg:gap-6 lg:p-6 bg-background">
              {needsAttention ? <UnverifiedCover /> : children}
           </main>
-          {!needsAttention && <ChatbotWidget />}
+          {!needsAttention && <Chatbot />}
         </div>
       </div>
       <DialogContent className="max-w-4xl">
